@@ -1,0 +1,12 @@
+{
+  // 三國笑戰：靜態網站＋登入與雲端進度。帳號由題靈冒險（chinese-raid）管理。
+  // 部署前先執行 node tools/build_site.mjs
+  "name": "kingdomchess",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": true,
+  "assets": { "directory": "./.wrangler/site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "services": [{ "binding": "ACCOUNTS", "service": "chinese-raid" }],
+  "durable_objects": { "bindings": [{ "name": "PROGRESS", "class_name": "Progress" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Progress"] }]
+}

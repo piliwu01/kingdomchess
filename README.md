@@ -12,7 +12,9 @@
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-再用瀏覽器開 <http://localhost:8765>。進度存在這台電腦的瀏覽器裡，換電腦不會跟著走。
+再用瀏覽器開 <http://localhost:8765>。這樣玩時進度只存在這台電腦的瀏覽器裡。
+
+正式網站（尚未開放）可以用題靈冒險、取經八十一難、水滸英雄的同一組帳號登入，進度會跟著帳號走，換平板也能接著打。沒登入一樣能玩。
 
 ## 玩法
 
@@ -29,5 +31,5 @@ python -m http.server 8765 --bind 127.0.0.1
 - [設計規格](docs/2026-12-22-tactics-design.md)：完整規則與每一關的設計
 
 ```powershell
-node --test tests/engine.test.js tests/questions.test.js
+node --test tests/engine.test.js tests/questions.test.js tests/account.test.mjs
 ```

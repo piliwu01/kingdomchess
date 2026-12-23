@@ -1,7 +1,7 @@
 (function () {
   const KC = globalThis.KC, { VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai;
   const $ = (s) => document.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* 同上 */ } } };
+  const A = KC.account, store = { get(k) { try { return JSON.parse(localStorage.getItem(A.at(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(A.at(k), JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } A.changed(k); }, del(k) { try { localStorage.removeItem(A.at(k)); } catch { /* 同上 */ } A.changed(k); } };
   const ic = (n, c = '') => `<img class="ic ${c}" src="assets/ui/${n}.webp" alt="">`;
   const SAVE = 'sgxz-save', DONE = 'sgxz-done', OPT = 'sgxz-opt', BANK = 'sgxz-bank', LEARNED = 'sgxz-learned';
   let opt = { two: false, quiz: false, hard: false, ...store.get(OPT) }, G = null, run = 0, busy = false, mode = null, target = null, shown = null, grab = null, vol = 0;
@@ -20,8 +20,9 @@
   // ---------- 選單 ----------
   function menu() {
     run++; G = null; busy = false; mode = null; F.stop(); $('#game').hidden = true; $('#talk').hidden = true; closeModal(); $('#menu').hidden = false;
-    const done = store.get(DONE) || [], save = store.get(SAVE); if (!vol) vol = (STAGES.find((s) => !done.includes(s.id)) || STAGES[STAGES.length - 1]).vol;
-    $('#menu').innerHTML = `<div class="in"><h1><img src="assets/ui/logo.webp" alt="三國笑戰"></h1><p class="lead">照著《三國演義》打，但是沒有人正經。</p>
+    if (A.expired) return A.leave(); opt = store.get(OPT) || opt;
+    const done = store.get(DONE) || []; let save = store.get(SAVE); if (!save || !save.S || !STAGES.some((s) => s.id === save.S.stage)) save = null; if (!vol) vol = (STAGES.find((s) => !done.includes(s.id)) || STAGES[STAGES.length - 1]).vol;
+    $('#menu').innerHTML = `<div class="in"><h1><img src="assets/ui/logo.webp" alt="三國笑戰"></h1><div class="top"><p class="lead">照著《三國演義》打，但是沒有人正經。</p><span id="acct"></span></div>
       ${save ? `<button class="go" id="resume">${ic('resume')}<span>接著打：${STAGES.find((s) => s.id === save.S.stage).name}</span></button>` : ''}
       <div class="pair vols">${VOLS.map((n, i) => `<button data-vol="${i + 1}" aria-pressed="${vol === i + 1}"><span>第${'一二三四五'[i]}卷<small>${n}</small></span></button>`).join('')}</div>
       <div class="stage">${STAGES.map((s, i) => { if (s.vol !== vol) return ''; const open = !s.soon && (i === 0 || done.includes(STAGES[i - 1].id) || opt.two || opt.quiz); return `<button data-s="${s.id}" ${open ? '' : 'disabled'}>${ic('st-' + s.id)}<span>${s.name}<small>${open ? s.teach.filter((k) => k !== 'foelift').map((k) => LESSONS[k].name).join('、') : s.soon ? '圖還在畫' : '先打贏上一場'}</small></span>${!open ? ic('lock', 'end') : done.includes(s.id) ? '<img class="ic end" src="assets/ui/medal.webp" alt="已通關">' : ''}</button>`; }).join('')}</div>
@@ -29,13 +30,29 @@
       ${opt.two ? '' : `<div class="pair"><button data-o="hard" data-v="0" aria-pressed="${!opt.hard}">${ic('easy')}<span>輕鬆打<small>我方更耐打</small></span></button><button data-o="hard" data-v="1" aria-pressed="${opt.hard}">${ic('hard')}<span>挑戰<small>雙方公平較量</small></span></button></div>`}
       <div class="pair"><button data-o="quiz" data-v="0" aria-pressed="${!opt.quiz}">${ic('fun')}<span>直接出手<small>純娛樂</small></span></button><button data-o="quiz" data-v="1" aria-pressed="${opt.quiz}">${ic('quiz')}<span>答題出手<small>答錯剩七成威力</small></span></button></div>
       ${done.includes('changshe') || opt.all ? `<div class="pair"><button data-o="all" data-v="0" aria-pressed="${!opt.all}">${ic('how')}<span>慢慢學<small>逐關開放</small></span></button><button data-o="all" data-v="1" aria-pressed="${!!opt.all}">${ic('throw')}<span>全部玩法<small>每一關都能用</small></span></button></div>` : ''}
-      <div class="row"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button></div></div>`;
+      <div class="row"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button></div></div>`; acct();
     document.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { opt[b.dataset.o] = b.dataset.v === '1'; store.set(OPT, opt); menu(); }; });
     document.querySelectorAll('[data-vol]').forEach((b) => { b.onclick = () => { vol = +b.dataset.vol; menu(); }; });
     document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => begin({ S: fresh(b.dataset.s, opt.two, !opt.two && !opt.hard), two: opt.two, quiz: opt.quiz, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, true); });
     if (save) $('#resume').onclick = () => begin(save, false);
     $('#how').onclick = how; $('#bank').onclick = bank;
   }
+  // ---------- 登入 ----------
+  function acct() { // 沒有帳號服務的地方（例如本機）不顯示
+    const el = $('#acct'); if (!el) return; const w = A.who; if (!w && !A.online) { el.innerHTML = ''; return; }
+    el.innerHTML = w ? `<button id="ac">${ic('leader')}<span>${esc(w.name)}<small>${esc(A.note || (A.ready ? '進度已連線' : '連線中⋯⋯'))}</small></span></button>` : `<button id="ac">${ic('leader')}<span>登入<small>${esc(A.note || '進度不會丟')}</small></span></button>`; $('#ac').onclick = w ? who : () => login(A.mustChange);
+  }
+  function who() {
+    const s = modal(`<h2>${esc(A.who.name)}，你好</h2><p id="lm" role="status">${esc(A.note || '你的進度會跟著帳號走。')}</p><div class="row"><button class="go" id="lx">${ic('resume')}<span>繼續玩</span></button><button id="lo">${ic('home')}<span>登出</span></button></div>`), m = s.querySelector('#lm'); let force = false;
+    s.querySelector('#lx').onclick = closeModal; s.querySelector('#lo').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; m.textContent = '登出中⋯⋯'; try { if (!(await A.logout(force))) { force = true; m.textContent = '有些進度還沒送出去。現在登出會先留在這台，下次在這台登入才會補上。再按一次就登出。'; } } catch (err) { m.textContent = `還沒登出：${err.message}`; } b.disabled = false; };
+  }
+  function login(change) {
+    const f = (id, label, type, auto) => `<label>${label}<input id="${id}" type="${type}" autocomplete="${auto}" autocapitalize="none" spellcheck="false" maxlength="${type === 'text' ? 40 : 128}" required></label>`;
+    const s = modal(`<h2>${change ? '先換一組新密碼' : '登入'}</h2><p>${change ? '第一次登入要換掉初始密碼。題靈冒險、取經八十一難、水滸英雄也會一起換成新的。' : '用題靈冒險、取經八十一難、水滸英雄的同一組帳號密碼。'}</p><form class="login">${change ? f('la', '現在的密碼', 'password', 'current-password') + f('lb', '新密碼', 'password', 'new-password') : f('la', '帳號', 'text', 'username') + f('lb', '密碼', 'password', 'current-password')}<p id="lm" role="status"></p><div class="row"><button class="go" type="submit">${change ? '換好了，開始玩' : '登入'}</button><button type="button" id="lx">${change ? '登出' : '先不登入'}</button></div></form>`), m = s.querySelector('#lm'), a = s.querySelector('#la'), b = s.querySelector('#lb'), go = s.querySelector('.go'); a.focus();
+    s.querySelector('form').onsubmit = async (e) => { e.preventDefault(); if (go.disabled) return; go.disabled = true; m.textContent = '確認中⋯⋯'; try { const r = change ? await A.password(a.value, b.value) : await A.login(a.value.trim(), b.value); if (r === 'change') login(true); else m.textContent = '歡迎！載入你的進度⋯⋯'; } catch (err) { m.textContent = err.message; go.disabled = false; b.value = ''; b.focus(); } };
+    s.querySelector('#lx').onclick = async () => { if (!change) return closeModal(); try { await A.logout(true); } catch (err) { m.textContent = err.message; } };
+  }
+  A.onchange = (news) => { if (G || $('#menu').hidden) return; if (A.expired) return $('#modal').hidden ? A.leave() : undefined; if (news && $('#modal').hidden) { vol = 0; menu(); } else acct(); if (A.mustChange && $('#modal').hidden) login(true); };
   async function begin(g, intro) {
     const token = ++run; G = g; busy = true; mode = null; target = null; shown = null; const st = stage();
     $('#menu').hidden = true; $('#game').hidden = false; $('#game').classList.toggle('night', !!st.night); $('#cmd').innerHTML = ''; $('#order').innerHTML = ''; $('#tip').hidden = true; $('#card').hidden = true; goal();
@@ -383,5 +400,5 @@
   $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
-  F.init($('#field'), onTile, onHover, panic, { meter: () => goal() }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile };
+  F.init($('#field'), onTile, onHover, panic, { meter: () => goal() }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
 })();

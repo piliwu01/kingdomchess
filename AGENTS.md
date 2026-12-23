@@ -6,8 +6,9 @@ Claude 與 Codex 共用的固定規則。目前進度、待辦與踩坑看 [CLAU
 
 - 類型：2.5D 網頁戰棋，依《三國演義》回目推進，單人對電腦與同機雙人，可純玩也可當課堂答題遊戲。
 - 工作資料夾：`D:\kingdomchess`
-- 純前端，無建置步驟、無套件相依。`index.html` 依序載入 `src/*.js`，全部掛在全域 `KC`。
-- 尚未部署，也還沒有登入功能。
+- 純前端，無套件相依，開發時不用建置。`index.html` 依序載入 `src/*.js`，全部掛在全域 `KC`。
+- GitHub：<https://github.com/piliwu01/kingdomchess>（公開）
+- 登入用題靈冒險的共同帳號，後端在 `server/worker.js`。尚未部署。
 
 ## 開始前
 
@@ -31,7 +32,7 @@ Claude 與 Codex 共用的固定規則。目前進度、待辦與踩坑看 [CLAU
 ## 驗證
 
 ```powershell
-node --test tests/engine.test.js tests/questions.test.js
+node --test tests/engine.test.js tests/questions.test.js tests/account.test.mjs
 ```
 
 - 改到規則、數值或關卡：再跑平衡，例如 `node tests/balance.js 60 play 33 36`（局數、`play` 或 `quiz`、起訖關）。
@@ -41,7 +42,9 @@ node --test tests/engine.test.js tests/questions.test.js
 ## Git 與安全
 
 - 老師要求時才提交與推送。只加入本次相關的檔案。
-- 不得提交密碼、token、API key、`.env`、學生姓名、帳號名單或成績。
+- 部署正式站前要先得到老師同意。推送 GitHub 不等於部署。
+- 不自建帳號、不存密碼、不直接讀寫題靈的資料庫。
+- repo 是公開的，不得提交密碼、token、API key、`.env`、學生姓名、帳號名單或成績。
 - 檔案為 UTF-8。不要用 PowerShell 5.1 的 `Get-Content`／`Set-Content` 改寫中文檔，會變亂碼。
 
 ## 收工

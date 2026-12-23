@@ -1,1 +1,25 @@
-{"version":"0.0.1","configurations":[{"name":"kingdomchess","runtimeExecutable":"python","runtimeArgs":["-m","http.server","8765","--bind","127.0.0.1"],"port":8765}]}
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kingdomchess",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "kingdomchess-login",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tests/dev-server.mjs"
+      ],
+      "port": 8767
+    }
+  ]
+}

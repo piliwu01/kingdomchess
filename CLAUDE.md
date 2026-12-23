@@ -17,7 +17,8 @@
 
 ### 已驗證
 
-- 規則與題庫測試 66 項全過。
+- 規則與題庫測試 66 項、登入測試 6 項全過。
+- 登入流程以假帳號在瀏覽器走過：密碼錯誤、登入、過關上傳、換裝置續打、登出、換人、換初始密碼、打到一半過期再登入。部署試打包（dry-run）成功。
 - 瀏覽器自動打過開放的 36 關（直接出手），全部過關、無錯誤。
 - 第四卷與第五卷前四關另以答題出手打過，同樣過關。
 
@@ -27,6 +28,7 @@
 - 第 37–40 關套圖後的畫面；第 40 關只在答題模式跑過，直接出手沒跑過。
 - 第五卷挑戰難度的瀏覽器測試（只跑過模擬平衡）。
 - 實體平板。
+- 真實帳號登入與正式站（尚未部署）。
 
 ## 待辦
 
@@ -52,21 +54,30 @@ Codex 額度訊息顯示 2026-12-27 08:07 恢復。
 5. 檢查四關畫面：城燈、火藥桶、夜色、雨、琴台、木牛。再跑測試與瀏覽器自動通關（兩種出手方式），並抽查第五卷兩人模式。
 6. 更新設計文件的卷表、本檔與 README，請老師試玩。
 
-### 2. 登入沿用共同帳號（老師已指定，尚未開發）
+### 2. 部署正式站（登入已寫好，等老師同意部署）
 
-老師要求帳號密碼沿用《西遊》《水滸》的共同帳號。那組帳號由《題靈冒險》後端（Cloudflare Worker `chinese-raid`）管理，學生與老師在三個遊戲用同一組帳密。**本遊戲不自建帳號、不存密碼。**
-
-建議照水滸的做法，參考 `D:\waterhero\server\worker.ts` 的 `account()`、`D:\waterhero\src\ui\account.ts` 與 `D:\waterhero\wrangler.jsonc`：
-
-- 新增一個 Worker，用 service binding `ACCOUNTS` 指向 `chinese-raid`，把 `me`、`login`、`logout`、`password` 轉送過去。
-- 轉送時帶標頭 `X-QuizSpirit: 1`，cookie 只轉 `quizspirit_raid_session`。
-- `mustChange` 為真時要先換初始密碼才能玩。`role` 分 `teacher` 與 `student`。
-- 靜態網頁單獨放 GitHub Pages 無法登入，要部署 Cloudflare Workers 才行。
-- 不要直接讀寫 `chinese-raid-db`。
-
-動工前要老師決定：沒登入能不能玩、進度要不要存雲端、課堂題庫由誰匯入。
+步驟見下方「登入與部署」。部署後要用真的學生與老師帳號各登入一次確認，現在只用假帳號測過。
 
 ### 3. 等老師試玩第五卷前四關的回饋
+
+## 登入與部署
+
+- 登入用題靈冒險的共同帳號（西遊、水滸同一組），由 Cloudflare Worker `chinese-raid` 管理。本遊戲不存密碼，`server/worker.js` 用 service binding `ACCOUNTS` 轉送 `me`、`login`、`logout`、`password`。不要直接讀寫 `chinese-raid-db`。
+- 沒登入也能玩，進度只留在那台。沒有帳號服務的地方（本機 8765）不顯示登入鈕。沒登入時的進度不會自動帶進帳號，免得共用平板把別人的進度算進來。
+- 進度存在 Durable Object `Progress`，每個帳號一份：過關紀錄與看過的教學取聯集，選項、中途存檔、自訂題庫以最後送到的為準。
+- `src/account.js` 負責同步：本機先存，約 12 秒後送出，切到背景時立刻送。登入後 localStorage 的鍵改成 `sgxz@<帳號代碼>-…`，共用平板不會混在一起。
+- 送出進度要附帳號代碼，和目前登入的人不同就拒收。登入過期時不打斷戰鬥，回選單才要求重新登入。
+
+本機試登入：`node tests/dev-server.mjs`，開 `http://127.0.0.1:8767`。假帳號寫在 `tests/school.mjs`，關掉就清空。
+
+部署（要先得到老師同意）：
+
+```powershell
+node tools/build_site.mjs
+npx.cmd wrangler deploy
+```
+
+本專案沒有安裝 wrangler，也可用 `D:\waterhero\node_modules\.bin\wrangler.cmd deploy`。`build_site.mjs` 只複製遊戲需要的檔案（約 32 MB），原圖不會上線。推送 GitHub 不會更新正式站。
 
 ## 程式地圖
 
@@ -77,6 +88,8 @@ Codex 額度訊息顯示 2026-12-27 08:07 恢復。
 | `src/ai.js` | 電腦行動 |
 | `src/field.js` | 2.5D 戰場繪製，`play` 逐一播放事件 |
 | `src/ui.js` | 選單、面板、對話、答題流程 |
+| `src/account.js` | 登入狀態與進度同步 |
+| `server/worker.js` | 正式站後端：轉送登入、保存進度 |
 | `src/questions.js` | 內建題庫、匯入解析、出題順序 |
 | `src/sprites.js` | 角色腳底位置，由裁圖工具產生，不要手改 |
 | `tests/` | 規則測試、平衡模擬、瀏覽器自動通關 |
@@ -84,7 +97,7 @@ Codex 額度訊息顯示 2026-12-27 08:07 恢復。
 | `art/raw/`、`art/prompts/` | 生圖原稿與提示詞 |
 | `archive/monopoly/` | 最早的大富翁版，已停用，只留存 |
 
-存檔在瀏覽器 localStorage：`sgxz-done` 過關紀錄、`sgxz-save` 中途存檔、`sgxz-opt` 選項、`sgxz-learned` 看過的教學、`sgxz-bank` 自訂題庫。
+存檔在瀏覽器 localStorage：`sgxz-done` 過關紀錄、`sgxz-save` 中途存檔、`sgxz-opt` 選項、`sgxz-learned` 看過的教學、`sgxz-bank` 自訂題庫、`sgxz-who` 目前登入的人。
 
 ## 瀏覽器自動通關
 
@@ -115,11 +128,13 @@ KC.fast(30); KC.runAll(32, 36, 0.75);
 - 只補幾個角色時別重裁全部，用上面的指定角色指令。
 - Codex 額度用完會回「You've hit your usage limit」並附恢復時間，短時間重試沒用。
 - 背景分頁會限制計時器，自動通關靠 `KC.fast` 接管計時。
+- 瀏覽器面板收起時，「目前分頁」會被放慢到像當掉，背景分頁反而正常。自動通關請放在背景分頁跑。
 
 ## 更動紀錄
 
 | 日期 | 摘要 |
 |---|---|
+| 2026-12-23 | 加入共同帳號登入與雲端進度（尚未部署）；GitHub 改為公開 |
 | 2026-12-23 | 建立 Git 與交接文件；裁圖工具可只裁指定角色；合併待補的 4 張圖提示詞 |
 | 2026-12-23 | 第四卷套圖完成；第五卷前四關開放，後四關鎖住；木筏放大；選單分頁排版修正 |
 | 2026-12-22 至 23 | 大富翁版改為純戰棋；完成一至三卷、搬砸、罵陣、便當、答題出手等玩法 |
