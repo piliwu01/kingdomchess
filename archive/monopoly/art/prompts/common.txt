@@ -1,0 +1,6 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify any other file. Do not post-process. View each result; if it breaks the stated grid layout or contains text, regenerate it once.
+
+SHARED STYLE for all images: hand-painted 2.5D strategy board game art set in China's Three Kingdoms era; crisp gouache painting with ink-brush outlines, warm late-afternoon light from the upper left, slightly miniature/diorama feel; palette of mineral pigments: malachite green, azurite blue, cinnabar red, ochre, soot ink. ABSOLUTELY NO text, letters, Chinese characters, numbers, watermarks or UI in any image (banners stay blank).
+SPRITE SHEET rule: where an image is called a sprite sheet, the background is one flat uniform pure magenta #FF00FF with no gradient, no shadow on the background, no grid lines; every object sits fully inside its own equal cell, centred, with generous margin, never touching a neighbour or edge. Do not use magenta or pink in the objects.
+
+IMAGES:

@@ -1,0 +1,24 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: outrageously exaggerated slapstick comedy cartoon of China's Three Kingdoms era; super-deformed figures with gigantic heads (half of total height), tiny legs, rubber-hose energy, bulging expressions; thick confident black ink outlines, flat bright cel colours with one simple shadow tone, a little ink-brush texture. Goofy and warm, never gory. ABSOLUTELY NO text, letters, Chinese characters, numbers, speech bubbles, watermarks or UI (banners stay blank).
+
+SPRITE SHEET rule: background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+CHARACTER SHEET rule: landscape 1536x1024 sprite sheet, exactly 3 columns x 2 rows, six poses of the SAME character at the SAME scale, feet at the same height in each row, seen from slightly above. Row 1 = seen from the FRONT, body turned toward the LOWER-LEFT: (1) idle stance, (2) wild over-the-top attack swing, (3) hurt with dizzy cartoon face. Row 2 = seen from BEHIND, body turned toward the UPPER-LEFT, back of head visible: (1) idle, (2) same attack, (3) hurt recoil.
+
+CHARACTERS:
+liubei = Liu Bei: kindly teary-eyed young lord in green robe; absurdly huge earlobes dangling down to his shoulders like sausages; noodle arms so long his hands hang below his knees; twin swords; straw sandals.
+guanyu = Guan Yu: tomato-red face, haughty half-closed phoenix eyes, silky black beard so ridiculously long it trails on the ground, green robe and cap, giant crescent glaive.
+zhangfei = Zhang Fei: round panther-like head, enormous bulging ring eyes, spiky tiger whiskers exploding outward, mouth big enough to swallow a melon, dark armour, long wavy serpent spear.
+archer = volunteer archer: skinny nervous villager in green headscarf with a bow far too big for him and enormous nose.
+spear = volunteer spearman: chubby sleepy farmer in green tunic wearing a cooking wok as a helmet, long spear.
+caocao = Cao Cao: tiny man with a gigantic smug grin, slit eyes, thin moustache, red official armour and cape much too large, riding an equally smug small pony.
+huangfu = Huangfu Song: old imperial general with eyebrows so long they flap like wings, red armour, holding a huge torch.
+chengyuanzhi = Cheng Yuanzhi: boss of the Yellow Turbans, mountain of a man with a tiny head-top yellow turban, underbite with one tooth, hairy belly, huge broad sword.
+dengmao = Deng Mao: lanky Yellow Turban officer with an extremely long horse-like face and buck teeth, yellow turban, spiked club.
+bandit = Yellow Turban footman: scrawny goofy bandit, yellow turban slipping over one eye, missing teeth, chipped sabre.
+barcher = Yellow Turban archer: cross-eyed bandit with yellow turban and a crooked bow.
+shaman = Yellow Turban shaman: tiny hunched mystic with a towering yellow turban, bowl of murky potion, blank paper talismans.
+zhangbao = Zhang Bao: sorcerer chief, very tall and thin, wild static-electric hair and beard, yellow robes, wooden sword, swirly mad eyes.
+
+IMAGES:

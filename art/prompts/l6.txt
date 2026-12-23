@@ -1,0 +1,7 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: slapstick Three Kingdoms cartoon tactics game, thick dark ink outlines, flat bright cel colours with one shadow tone. No text, letters or numbers.
+Background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+IMAGES:
+1. raw/smash.png, square 1024x1024, ONE comic effect centred. FIRST look at raw/fxt.png and match its style. A wooden stockade being smashed to bits: snapped sharpened brown logs, planks, splinters and torn rope flying outward from the centre, with a small cream dust cloud at the bottom. No leaves, no fire.

@@ -1,0 +1,7 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: outrageously exaggerated slapstick comedy cartoon of China's Three Kingdoms era; super-deformed figures with gigantic heads, tiny legs; thick confident black ink outlines, flat bright cel colours with one simple shadow tone. Goofy and warm. ABSOLUTELY NO text, letters, Chinese characters or numbers.
+Background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+IMAGES:
+1. raw/bento.png, square 1024x1024, ONE object centred: an irresistible ancient-Chinese lunch box, open round bamboo steamer basket heaped with white rice, a giant glossy roasted drumstick, a halved egg and greens, comic golden sparkle and two curls of white steam. FIRST look at raw/props.png and match its style and viewing angle (seen slightly from above). Compact, no table, no chopsticks sticking out far.

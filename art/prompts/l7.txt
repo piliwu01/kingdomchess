@@ -1,0 +1,7 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: slapstick Three Kingdoms cartoon tactics game, thick dark ink outlines, flat bright cel colours with one shadow tone. No text, letters or numbers.
+Background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+IMAGES:
+1. raw/worn.png, landscape 1536x1024, exactly 3 columns x 1 row, 3 separate objects. FIRST look at raw/props.png (bottom row) and use it as the reference: repaint these SAME three objects from the SAME viewing angle, same colours and overall size, but badly damaged and about to collapse, still standing: (1) the yellow tent: torn cloth with big rips, one pole snapped, roof sagging, flag drooping; (2) the wooden watchtower: tilted, broken railing, cracked legs, thatch missing; (3) the wooden stockade fence, running in the same diagonal direction: several logs snapped in half or leaning, ropes loose, big cracks and gaps.

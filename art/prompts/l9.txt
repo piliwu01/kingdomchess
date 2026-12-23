@@ -1,0 +1,11 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: polished slapstick Three Kingdoms cartoon mobile game icons, thick confident dark ink outlines, rich cel colours with one shadow tone and crisp highlights, readable at tiny size. ABSOLUTELY NO text, letters, Chinese characters or numbers.
+Background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+IMAGES:
+1. raw/icons6.png, square 1024x1024, exactly 2 columns x 2 rows, 4 separate icons, each centred in its own cell with at least 60px empty margin on every side. FIRST look at raw/icons5.png and match its style and finish.
+(1) top left: a rude shouting cartoon mouth, huge open lips with one missing tooth, spit drops flying and three bold yellow shout lines to the right.
+(2) top right: a furious round bright-red cartoon face, bulging eyes, gritted teeth, white steam jets blasting from both ears.
+(3) bottom left: a round golden cartoon face laughing so hard that tears fly, eyes squeezed shut, giant open mouth.
+(4) bottom right: a miserable soaking-wet scrawny cartoon chicken, drooping comb, blue water drops dripping, standing in a small puddle.

@@ -1,0 +1,7 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify any other file. Do not post-process. View each result; if it breaks the stated grid layout or has an object cut off, regenerate it once.
+
+SHARED STYLE: premium polished mobile-game UI art for a slapstick Three Kingdoms cartoon tactics game. Chunky glossy 3D-looking icons, thick dark-brown ink outline, rich saturated colours (gold, cinnabar, jade, azure, cream), soft bevel highlights, crisp silhouettes readable at 48 pixels. Funny but refined. Same line weight, lighting from upper left and level of detail everywhere. No text, letters, numbers or Chinese characters unless explicitly requested.
+Background is ALWAYS one flat uniform pure magenta #FF00FF, no gradient, no drop shadow on the background, no grid lines. Never use magenta or pink in the objects.
+ICON SHEET rule: landscape 1536x1024, exactly 4 columns x 3 rows, 12 separate icons, each fully inside its own equal cell, centred, similar visual size, generous margin, no circular badge behind them unless stated.
+
+IMAGES:

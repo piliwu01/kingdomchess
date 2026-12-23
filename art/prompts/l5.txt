@@ -1,0 +1,7 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: glossy chunky 3D mobile-game icon, thick dark-brown ink outline, rich saturated colours, crisp silhouette readable at 26 pixels. No text, letters or numbers.
+Background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+IMAGES:
+1. raw/panic.png, square 1024x1024, ONE single icon centred. FIRST look at raw/icons5.png and match its look. An army in panic: a cream-white war banner hanging limp on a snapped, bent wooden pole, with a comic crying-in-panic face on the cloth and two big blue sweat drops flying off. Simple and bold, very few details.

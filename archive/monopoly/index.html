@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>空城：三國虛實棋</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="menu"></main>
+<main id="game" hidden>
+  <header id="players" aria-label="各方勢力"></header>
+  <section id="stage"><canvas id="board" aria-label="棋盤"></canvas><div id="status"></div><div id="toast" role="status"></div></section>
+  <aside id="side"><div id="action"></div><div id="secret"></div><details id="logbox" open><summary>戰報</summary><ol id="log"></ol></details></aside>
+</main>
+<div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<script src="src/data.js"></script>
+<script src="src/questions.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/board.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>

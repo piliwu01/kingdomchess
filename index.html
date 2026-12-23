@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三國笑戰</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="menu"></main>
+<main id="game" hidden>
+  <canvas id="field" aria-label="戰場"></canvas>
+  <div id="order" aria-label="行動順序"></div>
+  <div id="tools"><button id="tl" aria-label="向左旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/left.webp" alt=""></button><button id="tr" aria-label="向右旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/right.webp" alt=""></button><button id="zi" aria-label="放大" title="放大"><img class="ic" src="assets/ui/zoomin.webp" alt=""></button><button id="zo" aria-label="縮小" title="縮小"><img class="ic" src="assets/ui/zoomout.webp" alt=""></button><button id="mn" aria-label="選單" title="選單"><img class="ic" src="assets/ui/menu.webp" alt=""></button></div>
+  <div id="goal"></div>
+  <div id="turn" aria-live="polite"></div>
+  <div id="tip" role="status" hidden></div>
+  <div id="card" hidden></div>
+  <div id="cmd"></div>
+</main>
+<div id="talk" hidden></div>
+<div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<script src="src/data.js"></script>
+<script src="src/sprites.js"></script>
+<script src="src/questions.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/field.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>

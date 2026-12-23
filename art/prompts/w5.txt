@@ -1,0 +1,17 @@
+Use your built-in image generation tool (image_gen) to paint the images listed below, one separate generation per image. Do not draw them with code, SVG, or PIL. After each generation, copy the resulting PNG into the current directory under raw/ with the exact filename given. Do not modify or overwrite any other file. Do not post-process. View each result; if it breaks the stated grid layout, contains text, or cuts a figure off, regenerate it once.
+
+SHARED STYLE: outrageously exaggerated slapstick comedy cartoon of China's Three Kingdoms era; super-deformed figures with gigantic heads (half of total height), tiny legs, rubber-hose energy, bulging expressions; thick confident black ink outlines, flat bright cel colours with one simple shadow tone, a little ink-brush texture. Goofy and warm, never gory. ABSOLUTELY NO text, letters, Chinese characters, numbers, speech bubbles, watermarks or UI (banners stay blank).
+
+SPRITE SHEET rule: background is one flat uniform pure magenta #FF00FF, no gradient, no ground shadow, no grid lines; every object sits fully inside its own equal cell, centred, generous margin, never touching a neighbour or edge. Never use magenta or pink in the objects.
+
+CHARACTER SHEET rule: landscape 1536x1024 sprite sheet, exactly 3 columns x 2 rows, six poses of the SAME character at the SAME scale, feet at the same height in each row, seen from slightly above. Row 1 = seen from the FRONT, body turned toward the LOWER-LEFT: (1) idle stance, (2) wild over-the-top attack swing, (3) hurt with dizzy cartoon face. Row 2 = seen from BEHIND, body turned toward the UPPER-LEFT, back of head visible: (1) idle, (2) same attack, (3) hurt recoil.
+
+FIRST open raw/guanyu.png and raw/bandit.png and match exactly their drawing style, line weight, proportions and sheet layout. Attack weapon swings must stay inside their own cell: draw the figure smaller if needed.
+
+CHARACTERS:
+wujiang = Wu Officer: serious square-jawed Wu navy officer, bright red-orange armour with wave patterns, water splashing from soaked boots, a short curved sword and a small oar on his back.
+huangzhong = Huang Zhong: proud white-haired old general with bulging muscles, long white beard flapping, golden-brown armour, a gigantic bow taller than himself; refuses to admit he is old. Attack: draws and shoots the giant bow; keep the arrow inside the cell.
+
+IMAGES:
+1. CHARACTER SHEET raw/wujiang.png
+2. CHARACTER SHEET raw/huangzhong.png

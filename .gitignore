@@ -1,0 +1,22 @@
+# 生圖與執行紀錄（含本機路徑）
+*.log
+
+# 工作檔與本機設定
+work/
+.claude/settings.local.json
+.wrangler/
+node_modules/
+__pycache__/
+
+# 機密與學生資料：這個專案不該出現，擋著以防萬一
+.env
+.env.*
+*.pem
+*credentials*.json
+*帳密*
+*名單*
+
+# 系統檔
+.DS_Store
+Thumbs.db
+desktop.ini
