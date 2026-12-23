@@ -8,7 +8,8 @@ Claude 與 Codex 共用的固定規則。目前進度、待辦與踩坑看 [CLAU
 - 工作資料夾：`D:\kingdomchess`
 - 純前端，無套件相依，開發時不用建置。`index.html` 依序載入 `src/*.js`，全部掛在全域 `KC`。
 - GitHub：<https://github.com/piliwu01/kingdomchess>（公開）
-- 登入用題靈冒險的共同帳號，後端在 `server/worker.js`。尚未部署。
+- 登入用題靈冒險的共同帳號，後端在 `server/worker.js`。
+- 正式站：<https://kingdomchess.piliwu.workers.dev>
 
 ## 開始前
 
