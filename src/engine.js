@@ -211,13 +211,13 @@
     if (!extra.face && has1(v, 'tough') && !v.dented) { v.dented = true; dmg = half(dmg); pop(S, v); }
     if (!extra.face && !S.steady && has1(v, 'block') && rnd(S) < BLOCK) { dmg = half(dmg); pop(S, v); }
     if (extra.crit) pop(S, foe); const fine = !low(v);
-    v.hp = Math.max(0, v.hp - dmg);
+    v.hp = Math.max(0, v.hp - dmg); const stood = v.hp === 0 && !extra.face && has1(v, 'stand') && !v.stood; if (stood) { v.stood = true; v.hp = 1; } // 每關一次，撐住不倒
     if (v.hp === 0 && st.seven === v.k) { v.hp = 1; v.tied = true; v.mad = null; v.doze = false; S.charges = S.charges.filter((c) => c.unit !== v.id); emit(S, 'hit', { u: v.id, dmg, hp: 1, why, ko: false, ...extra }); emit(S, 'tied', { u: v.id }); return; }
     if (v.hp === 0 && foe && st.dare === foe.k && v.side !== foe.side) foe.again = true; // 趙雲：打飛一個，馬上再來
     if (v.hp === 0 && st.coffin === v.k && !v.coffin) { v.coffin = true; v.hp = 1; emit(S, 'hit', { u: v.id, dmg, hp: 1, why, ko: false, ...extra }); v.hp = Math.round(v.max * 0.4); emit(S, 'coffin', { u: v.id, hp: v.hp }); return; }
     const i = S.charges.findIndex((c) => c.unit === v.id), broke = i >= 0; if (broke) S.charges.splice(i, 1);
     emit(S, 'hit', { u: v.id, dmg, hp: v.hp, why, ko: v.hp === 0, broke, ...extra });
-    if (v.hp > 0 && fine && low(v) && has1(v, 'rage')) pop(S, v);
+    if (stood || (v.hp > 0 && fine && low(v) && has1(v, 'rage'))) pop(S, v);
     if (foe && foe.side !== v.side && foe.hp > 0 && !extra.face) {
       if (v.hp > 0 && has1(v, 'echo') && dist(foe, v) === 1) { const back = Math.min(foe.hp - 1, Math.max(1, Math.round(dmg * ECHO))); if (back > 0) { pop(S, v); foe.hp -= back; emit(S, 'hit', { u: foe.id, dmg: back, hp: foe.hp, why: '被彈回來', ko: false }); } } // 不會把人彈飛
       if (v.hp === 0 && has1(foe, 'feast')) mend(S, foe, [foe], FEAST);

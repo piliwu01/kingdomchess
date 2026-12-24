@@ -348,7 +348,7 @@ function duel(k1, k2, more = [], stage = 'daxingshan') {
   seat(k1, 0, 5, 7); seat(k2, 1, 6, 7); more.forEach(([k, side, x, y]) => seat(k, side, x, y)); S.active = all[0].id; S.moved = S.acted = false; return [S, ...all];
 }
 const flip = (u, v) => { [u.side, v.side] = [v.side, u.side]; }, strike = (S, v, right = true) => E.act(S, { type: 'attack', x: v.x, y: v.y, right });
-test('被動資料：每個效果都有說明，名字不重複', () => { const l = Object.values(D.CLASSES).filter((c) => c.trait); assert.equal(l.length, 16); l.forEach((c) => { const P = D.PASSIVE[c.trait.fx]; assert(P && P.tag && P.text, c.name); }); assert.equal(new Set(l.map((c) => c.trait.name)).size, l.length); });
+test('被動資料：每個效果都有說明，名字不重複', () => { const l = Object.values(D.CLASSES).filter((c) => c.trait); assert.equal(l.length, 55); l.forEach((c) => { const P = D.PASSIVE[c.trait.fx]; assert(P && P.tag && P.text, c.name); }); assert.equal(new Set(l.map((c) => c.trait.name)).size, l.length); });
 test('關羽約一成五爆擊；答錯、敵方、預演都不會', () => {
   const count = (side, right, steady) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel('guanyu', 'soldier'); S.seed = i * 7919; S.steady = steady; if (side) flip(u, v); const d = E.predict(S, u, v).dmg, ev = strike(S, v, right), h = ev.find((e) => e.t === 'hit' && e.u === v.id); if (h && h.crit) { n++; assert.equal(h.dmg, Math.round(d * 1.5)); assert(ev.some((e) => e.t === 'trait' && e.fx === 'crit')); } } return n / 1500; };
   const r = count(0, true); assert(r > 0.11 && r < 0.19, r); assert.equal(count(0, false), 0); assert.equal(count(1, true), 0); assert.equal(count(0, true, true), 0);
@@ -379,5 +379,48 @@ test('典韋打飛人回血；劉備幫隊友、王允幫自己回血，都不�
   let [S, u, v] = duel('dianwei', 'soldier', [['soldier', 1, 0, 0]]); u.hp = 100; v.hp = 1; strike(S, v); assert.equal(u.hp, 115); [S, u, v] = duel('dianwei', 'soldier', [['soldier', 1, 0, 0]]); u.hp = 395; v.hp = 1; strike(S, v); assert.equal(u.hp, 400);
   const start = (k, hp) => { const [S, u, v, a, b] = duel('soldier', 'soldier', [[k, 0, 1, 1], ['spear', 0, 1, 2]]); u.x = 9; a.hp = b.hp = hp; a.ct = 99; E.act(S, { type: 'end' }); assert.equal(S.active, a.id); return [a.hp, b.hp]; };
   assert.deepEqual(start('liubei', 100), [100, 105]); assert.deepEqual(start('liubei', 398), [398, 400]); assert.deepEqual(start('wangyun', 100), [105, 100]);
+});
+test('第二卷 11 位都接上被動，而且真的有作用', () => {
+  const dmg = (k1, k2, set = () => {}) => { const [S, u, v] = duel(k1, k2); set(u, v, S); return E.predict(S, u, v).dmg; };
+  assert(dmg('zhangliao', 'soldier') > dmg('zhangliao', 'soldier', (u, v) => { v.hp--; }));
+  for (const k of ['caiyang', 'xiahou']) assert(dmg(k, 'soldier', (u) => { u.hp = 200; }) > dmg(k, 'soldier'), k);
+  { const [S, u, v] = duel('zhanghe', 'soldier'); v.face = 0; assert.equal(E.perks(S, u, v).length, 1); }
+  for (const k of ['sao', 'caimao']) { const [S, u, v] = duel('soldier', k), d = E.predict(S, u, v).dmg; strike(S, v); assert.equal(v.max - v.hp, Math.round(d / 2), k); const h = v.hp; S.acted = false; strike(S, v); assert.equal(h - v.hp, d, k); }
+  for (const k of ['zhoucang', 'dilu', 'zhaoyun']) { const rate = (side) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel('soldier', k); S.seed = i * 7919; if (!side) flip(u, v); const d = E.predict(S, u, v).dmg; strike(S, v); if (v.max - v.hp === Math.round(d / 2)) n++; } return n / 1500; }; const r = rate(0); assert(r > 0.11 && r < 0.19, k + r); assert.equal(rate(1), 0, k); }
+  const start = (k, hp) => { const [S, u, v, a, b] = duel('soldier', 'soldier', [[k, 0, 1, 1], ['spear', 0, 1, 2]]); u.x = 9; a.hp = b.hp = hp; a.ct = 99; E.act(S, { type: 'end' }); assert.equal(S.active, a.id); return [a.hp, b.hp]; };
+  assert.deepEqual(start('kongming', 100), [100, 105]); assert.deepEqual(start('chunyu', 100), [105, 100]);
+});
+test('第三卷 7 位都接上被動，而且真的有作用', () => {
+  const dmg = (k, set = () => {}) => { const [S, u, v] = duel(k, 'soldier'); set(u, v); return E.predict(S, u, v).dmg; };
+  assert(dmg('machao') > dmg('machao', (u, v) => { v.hp--; })); for (const k of ['huanggai', 'hanxuan']) assert(dmg(k, (u) => { u.hp = 200; }) > dmg(k), k);
+  { const [S, u, v] = duel('weiyan', 'soldier'); v.face = 0; assert.equal(E.perks(S, u, v).length, 1); }
+  { const [S, u, v] = duel('soldier', 'xiahoujie'), d = E.predict(S, u, v).dmg; strike(S, v); assert.equal(v.max - v.hp, Math.round(d / 2)); const h = v.hp; S.acted = false; strike(S, v); assert.equal(h - v.hp, d); }
+  const rate = (k1, k2, side, ok) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel(k1, k2); if (k1 === 'huangzhong') u.x = 3; S.seed = i * 7919; S.units.forEach((o) => { if (o.id === u.id || o.id === v.id) o.side = (o.id === u.id) === (side === 0) ? 0 : 1; }); const d = E.predict(S, u, v).dmg; strike(S, v); if (v.max - v.hp === ok(d)) n++; } return n / 1500; }, near = (r) => assert(r > 0.11 && r < 0.19, r);
+  near(rate('huangzhong', 'soldier', 0, (d) => Math.round(d * 1.5))); assert.equal(rate('huangzhong', 'soldier', 1, (d) => Math.round(d * 1.5)), 0); near(rate('soldier', 'xuchu', 1, (d) => Math.round(d / 2))); assert.equal(rate('soldier', 'xuchu', 0, (d) => Math.round(d / 2)), 0);
+});
+test('第四卷：關羽每關撐住一次，第二次才倒下，火燒也算', () => {
+  let [S, u, v] = duel('soldier', 'guanold'); v.hp = 3; let ev = strike(S, v), h = ev.find((e) => e.t === 'hit' && e.u === v.id); assert.equal(v.hp, 1); assert.equal(h.hp, 1); assert.equal(h.ko, false); assert.equal(ev.filter((e) => e.t === 'trait' && e.fx === 'stand').length, 1); assert(!S.over);
+  S.acted = false; ev = strike(S, v); assert.equal(v.hp, 0); assert(ev.find((e) => e.t === 'hit' && e.u === v.id).ko); assert(!ev.some((e) => e.t === 'trait'));
+  [S, u, v] = duel('soldier', 'guanold'); ev = strike(S, v); assert(!v.stood && v.hp > 1 && !ev.some((e) => e.t === 'trait')); // 沒到歸零不會用掉
+  [S, u, v] = duel('archer', 'guanold'); u.x = 3; v.hp = 3; E.act(S, { type: 'skill', x: 6, y: 7, right: true }); assert.equal(v.hp, 0); // 連打第二下還是會倒
+  assert.equal(E.create('maicheng', 3).units.find((o) => o.k === 'guanold').stood, undefined);
+});
+test('第四卷其他 11 位都接上被動，而且真的有作用', () => {
+  const dmg = (k, set = () => {}) => { const [S, u, v] = duel(k, 'soldier'); set(u, v); return E.predict(S, u, v).dmg; };
+  for (const k of ['fazheng', 'xiahouyuan', 'luxun']) assert(dmg(k) > dmg(k, (u, v) => { v.hp--; }), k); assert(dmg('pangde', (u) => { u.hp = 200; }) > dmg('pangde'));
+  { const [S, u, v] = duel('lvmeng', 'soldier'); v.face = 0; assert.equal(E.perks(S, u, v).length, 1); }
+  for (const k of ['ganning', 'guanping', 'yujin']) { const [S, u, v, w] = duel('guanyu', k, [['soldier', 1, 7, 7]]), d = E.predict(S, u, v).dmg; w.x = 9; assert(E.predict(S, u, v).dmg > d, k); }
+  for (const k of ['yanyan', 'sunquan']) { const [S, u, v] = duel('soldier', k), d = E.predict(S, u, v).dmg; strike(S, v); assert.equal(v.max - v.hp, Math.round(d / 2), k); const h = v.hp; S.acted = false; strike(S, v); assert.equal(h - v.hp, d, k); }
+  const [S, u, , a, b] = duel('soldier', 'soldier', [['liuold', 0, 1, 1], ['spear', 0, 1, 2]]); u.x = 9; a.hp = b.hp = 100; a.ct = 99; E.act(S, { type: 'end' }); assert.deepEqual([a.hp, b.hp], [100, 105]);
+});
+test('第五卷 9 位都接上被動，而且真的有作用', () => {
+  const dmg = (k, set = () => {}) => { const [S, u, v] = duel(k, 'soldier'); set(u, v); return E.predict(S, u, v).dmg; }; assert(dmg('menghuo', (u) => { u.hp = 200; }) > dmg('menghuo'));
+  { const [S, u, v] = duel('zhurong', 'soldier'); v.face = 0; assert.equal(E.perks(S, u, v).length, 1); }
+  { const [S, u, v, w] = duel('guanyu', 'hande', [['hanson', 1, 7, 7]]), d = E.predict(S, u, v).dmg; w.x = 9; assert(E.predict(S, u, v).dmg > d); }
+  { const [S, u, v] = duel('soldier', 'sima'); strike(S, v); assert.equal(u.max - u.hp, Math.round((v.max - v.hp) * 0.2)); }
+  { const [S, u, v] = duel('soldier', 'woodox'), d = E.predict(S, u, v).dmg; strike(S, v); assert.equal(v.max - v.hp, Math.round(d / 2)); const h = v.hp; S.acted = false; strike(S, v); assert.equal(h - v.hp, d); }
+  for (const k of ['zhaoold', 'jiangwei']) { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel(k, 'soldier'); S.seed = i * 7919; const d = E.predict(S, u, v).dmg; strike(S, v); if (v.max - v.hp === Math.round(d * 1.5)) n++; } assert(n > 165 && n < 285, k + n); }
+  const start = (k) => { const [S, u, , a, b] = duel('soldier', 'soldier', [[k, 0, 1, 1], ['spear', 0, 1, 2]]); u.x = 9; a.hp = b.hp = 100; a.ct = 99; E.act(S, { type: 'end' }); assert.equal(S.active, a.id); return [a.hp, b.hp]; };
+  assert.deepEqual(start('kongold'), [100, 105]); assert.deepEqual(start('huangcy'), [105, 100]);
 });
 test('不准打架的關卡，被動不會觸發', () => { const [S, u, v] = duel('soldier', 'caocao', [], 'yuanmen'); const ev = strike(S, v); assert(!ev.some((e) => e.t === 'trait' || e.t === 'hit')); assert.equal(E.perks(S, u, v).length, 0); });
