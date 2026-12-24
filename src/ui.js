@@ -19,7 +19,7 @@
   }
   // ---------- 選單 ----------
   function menu() {
-    run++; G = null; busy = false; mode = null; F.stop(); $('#game').hidden = true; $('#talk').hidden = true; closeModal(); $('#menu').hidden = false;
+    run++; G = null; busy = false; mode = null; F.stop(); $('#load').hidden = true; $('#game').hidden = true; $('#talk').hidden = true; closeModal(); $('#menu').hidden = false;
     if (A.expired) return A.leave(); opt = store.get(OPT) || opt; A.school.refresh().catch(() => {});
     const done = store.get(DONE) || []; let save = store.get(SAVE); if (!save || !save.S || !STAGES.some((s) => s.id === save.S.stage)) save = null; if (!vol) vol = (STAGES.find((s) => !done.includes(s.id)) || STAGES[STAGES.length - 1]).vol;
     $('#menu').innerHTML = `<div class="in"><h1><img src="assets/ui/logo.webp" alt="三國笑戰"></h1><div class="top"><p class="lead">照著《三國演義》打，但是沒有人正經。</p><span id="acct"></span></div>
@@ -31,6 +31,7 @@
     document.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { opt[b.dataset.o] = b.dataset.v === '1'; store.set(OPT, opt); menu(); }; });
     document.querySelectorAll('[data-vol]').forEach((b) => { b.onclick = () => { vol = +b.dataset.vol; menu(); }; });
     document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => begin({ S: fresh(b.dataset.s), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, true); });
+    const soon = save ? save.S.stage : (STAGES.find((s) => !s.soon && !done.includes(s.id)) || {}).id, token = run; if (soon) setTimeout(() => { if (token === run) F.preload(soon); }, 1500); // 在選單時先抓下一關
     if (save) $('#resume').onclick = () => { if (save.two) { delete save.two; save.S.moved = save.S.acted = false; } save.quiz = true; begin(save, false); }; // 以前的存檔：兩人局改由電腦接手敵方，直接出手改成答題
     $('#how').onclick = how; $('#bank').onclick = bank;
   }
@@ -53,8 +54,10 @@
   async function begin(g, intro) {
     const token = ++run; G = g; busy = true; mode = null; target = null; shown = null; const st = stage();
     $('#menu').hidden = true; $('#game').hidden = false; $('#game').classList.toggle('night', !!st.night); $('#cmd').innerHTML = ''; $('#order').innerHTML = ''; $('#tip').hidden = true; $('#card').hidden = true; goal();
-    await F.setup(G.S, !!st.night); if (token !== run) return;
+    let got = 0, waiting = false; const say = () => { if (waiting && token === run) { $('#load').hidden = false; $('#load').textContent = `戰場準備中⋯⋯ ${Math.round(got * 100)}%`; } }; $('#load').hidden = true;
+    const ready = F.setup(G.S, !!st.night, (n) => { got = n; say(); }); // 看開場對話時就在抓圖
     if (intro) { await talk(st.intro, `assets/${st.scene}.webp`); if (token !== run) return; }
+    waiting = true; const slow = setTimeout(say, 250); await ready; clearTimeout(slow); waiting = false; if (token !== run) return; $('#load').hidden = true;
     await lesson(); if (token !== run) return;
     busy = false; next();
   }
@@ -74,7 +77,7 @@
   }
   // ---------- 對話與彈窗 ----------
   function talk(list, scene) {
-    const token = run, el = $('#talk'); let i = 0; el.hidden = false;
+    const token = run, el = $('#talk'); let i = 0; el.hidden = false; new Set(list.map(([k]) => face(k))).forEach((src) => { new Image().src = src; }); // 下一位說話時不會閃一下
     return new Promise((ok) => {
       const finish = () => { document.removeEventListener('keydown', key); el.hidden = true; el.onclick = null; ok(); };
       const show = () => {
@@ -176,6 +179,7 @@
     const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0; renderOrder(); await wait(500); if (token !== run) return;
     if (won) { const d = store.get(DONE) || []; if (!d.includes(st.id)) store.set(DONE, [...d, st.id]); await talk(st.outro, null); if (token !== run) return; }
     const alive = S.units.filter((u) => u.side === 0 && u.hp > 0 && !E.isDummy(u)).length, total = S.units.filter((u) => u.side === 0 && !E.isDummy(u)).length, nxt = won && STAGES[i + 1] && !STAGES[i + 1].soon && STAGES[i + 1], lead = S.units.find((u) => u.leader), sad = !won && st.fail && (st.vol >= 3 || late || S.meter !== null || (['reach', 'leap'].includes(st.win) && lead.hp <= 0)) ? st.fail : null, seen = G.wrong;
+    if (nxt) F.preload(nxt.id);
     const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p><p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
       ${G.quiz && G.asked ? `<p>答對 <strong>${G.right || 0}／${G.asked}</strong> 題。</p>` : ''}${G.quiz && seen.length ? `<h3>答錯的題目</h3><ul>${seen.map((w) => `<li><span class="qw">${esc(w.q)}</span>${picture(pooled().find((q) => KC.questions.key(q) === w.id))}<br>答案：<strong>${esc(w.a)}</strong>。<span class="qw">${esc(w.why)}</span>${w.fixed ? '（後來答對了！）' : ''}</li>`).join('')}</ul>` : ''}${won && st.novel ? `<p class="novel"><strong>小說怎麼寫</strong>${st.novel}</p>` : ''}${won && STAGES[i + 1] && STAGES[i + 1].soon ? '<p>後面的關卡圖還在畫，畫好就開放。</p>' : won && (!nxt || nxt.vol !== st.vol) ? `<p><strong>第${'一二三四五'[st.vol - 1]}卷「${VOLS[st.vol - 1]}」完結！</strong></p>` : ''}<div class="row">${nxt ? `<button class="go" data-v="next">${ic('next')}<span>下一場：${nxt.name}</span></button>` : ''}<button ${nxt ? '' : 'class="go"'} data-v="again">${ic('retry')}<span>再打一次</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`);
     if (v === 'menu') { vol = nxt ? nxt.vol : st.vol; return menu(); } if (v === 'next') vol = nxt.vol; begin({ S: fresh(v === 'next' ? nxt.id : st.id), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, v === 'next');
