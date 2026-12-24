@@ -98,7 +98,10 @@
     });
   }
   let back = null;
-  function modal(html) { if ($('#modal').hidden) back = document.activeElement; $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#sheet').scrollTop = 0; ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
+  // 答題畫面占滿螢幕：字先放到最大，放不下再一級一級縮小，最小 20px
+  function fit() { const b = $('#sheet'), z = $('#sheet .qz'); if (!z) return; for (let n = Math.max(24, Math.min(56, Math.round(Math.min(innerWidth, innerHeight) * 0.045 + 9))); n >= 20; n--) { z.style.fontSize = n + 'px'; if (b.scrollHeight <= b.clientHeight) break; } }
+  addEventListener('resize', fit);
+  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
   function closeModal() { $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
   function ask(html) { const token = run; return new Promise((ok) => { modal(html).querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { if (token !== run) return; closeModal(); ok(b.dataset.v); }; }); }); }
   document.addEventListener('keydown', (e) => {
@@ -159,9 +162,9 @@
     const { q, again } = KC.questions.pick(G, pooled(), side), id = KC.questions.key(q), still = KC.questions.keep(q), word = (x) => esc(KC.questions.bare(q.options[x])), o = [0, 1, 2, 3].map((i) => [still ? i : Math.random(), i]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     const lv = a && E.levels(G.S, a, me()) ? (a.level = KC.questions.levelOf(q)) : -1, up = ['', '加一成五', '加三成'][lv];
     T = { head: !more ? '答對，全力出手！' : n < E.COMBO ? '再對一題，威力加兩成！' : `連對 ${n} 題，威力加兩成！`, ok: more ? `連對 ${n + 1} 題，威力加兩成！${up ? `${KC.questions.NAMES[lv]}題再${up}！` : ''}` : up ? `答對了，${KC.questions.NAMES[lv]}題威力${up}！` : '答對了，全力出手！', no: '答錯了，這一下只剩七成威力。', go: '出手！', ...T };
-    const head = `<h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>${picture(q)}`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div>`)), ok = v === q.answer; Snd.fx(ok ? 'good' : 'bad');
+    const pic = picture(q), head = `<div class="qz${pic ? ' duo' : ''}">${pic}<div class="qb"><h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div></div></div>`)), ok = v === q.answer; Snd.fx(ok ? 'good' : 'bad');
     if (ok) { G.right = (G.right || 0) + 1; G.wrong.forEach((w) => { if (w.id === id) w.fixed = true; }); } else { KC.questions.miss(G, q, side); G.wrong = [...G.wrong.filter((w) => w.id !== id), { id, q: q.q, a: still ? `${'ABCD'[q.answer]}　${KC.questions.bare(q.options[q.answer])}`.trim() : q.options[q.answer], why: q.why }]; }
-    const seen = ask(head + `<div class="opts">${o.map((x, i) => `<button disabled class="${x === q.answer ? 'ok' : x === v ? 'no' : ''}"><span>${'ABCD'[i]}　${word(x)}</span>${x === q.answer ? ic('ok') : x === v ? ic('cancel') : ''}</button>`).join('')}</div><h3 class="qr">${ok ? T.ok : T.no}</h3><p class="qw">${esc(q.why)}</p><div><button class="go" data-v="1">${T.go}</button></div>`); $('#sheet .qr').scrollIntoView({ block: 'center' }); await seen; Snd.quiz(false); return ok;
+    const seen = ask(head + `<div class="opts">${o.map((x, i) => `<button disabled class="${x === q.answer ? 'ok' : x === v ? 'no' : ''}"><span>${'ABCD'[i]}　${word(x)}</span>${x === q.answer ? ic('ok') : x === v ? ic('cancel') : ''}</button>`).join('')}</div><h3 class="qr">${ok ? T.ok : T.no}</h3><p class="qw">${esc(q.why)}</p><div><button class="go" data-v="1">${T.go}</button></div></div></div>`); $('#sheet .qr').scrollIntoView({ block: 'center' }); await seen; Snd.quiz(false); return ok;
   }
 
   // ---------- 流程 ----------
