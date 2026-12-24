@@ -348,7 +348,7 @@ function duel(k1, k2, more = [], stage = 'daxingshan') {
   seat(k1, 0, 5, 7); seat(k2, 1, 6, 7); more.forEach(([k, side, x, y]) => seat(k, side, x, y)); S.active = all[0].id; S.moved = S.acted = false; return [S, ...all];
 }
 const flip = (u, v) => { [u.side, v.side] = [v.side, u.side]; }, strike = (S, v, right = true) => E.act(S, { type: 'attack', x: v.x, y: v.y, right });
-test('被動資料：每個效果都有說明，名字不重複', () => { const l = Object.values(D.CLASSES).filter((c) => c.trait); assert.equal(l.length, 55); l.forEach((c) => { const P = D.PASSIVE[c.trait.fx]; assert(P && P.tag && P.text, c.name); }); assert.equal(new Set(l.map((c) => c.trait.name)).size, l.length); });
+test('被動資料：每個效果都有說明，名字不重複', () => { const l = Object.values(D.CLASSES).filter((c) => c.trait); assert.equal(l.length, 55); l.forEach((c) => { const P = D.PASSIVE[c.trait.fx]; assert(P && P.tag && P.text, c.name); assert.notEqual(c.trait.name, c.title, c.name); }); assert.equal(new Set(l.map((c) => c.trait.name)).size, l.length); });
 test('關羽約一成五爆擊；答錯、敵方、預演都不會', () => {
   const count = (side, right, steady) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel('guanyu', 'soldier'); S.seed = i * 7919; S.steady = steady; if (side) flip(u, v); const d = E.predict(S, u, v).dmg, ev = strike(S, v, right), h = ev.find((e) => e.t === 'hit' && e.u === v.id); if (h && h.crit) { n++; assert.equal(h.dmg, Math.round(d * 1.5)); assert(ev.some((e) => e.t === 'trait' && e.fx === 'crit')); } } return n / 1500; };
   const r = count(0, true); assert(r > 0.11 && r < 0.19, r); assert.equal(count(0, false), 0); assert.equal(count(1, true), 0); assert.equal(count(0, true, true), 0);
