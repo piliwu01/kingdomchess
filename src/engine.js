@@ -1,8 +1,10 @@
 (function () {
   const KC = (globalThis.KC = globalThis.KC || {});
-  const { BOX, SORE, TAUNT, BLUFF, TALK, DEBATE, CLASSES, TERRAIN, STAGES, DIRS, LIFT, TOSS } = KC.data;
-  const EASY_HP = 1.3, EASY_DMG = 0.7, COST = 2, MAX_KI = 3, FIRE_DMG = 14, WEAK = 0.7, HOT = 1.2, COMBO = 3, LIFT_RUSH = 50, PANIC = 0.5, BUMP = 8, CRASH = 12, SOAK = 30, SLIP = 0.25, TALL = 0.5, ALOOF = 0.5, WET = 0.15, KIN = 0.35, NEED = 3, NAP = 2, ROAR = 3, SIDE = 3, SIGHT = 2;
+  const { PASSIVE, BOX, SORE, TAUNT, BLUFF, TALK, DEBATE, CLASSES, TERRAIN, STAGES, DIRS, LIFT, TOSS } = KC.data;
+  const EASY_HP = 1.3, EASY_DMG = 0.7, COST = 2, MAX_KI = 3, FIRE_DMG = 14, WEAK = 0.7, HOT = 1.2, COMBO = 3, LEVELS = [1, 1.15, 1.3], LIFT_RUSH = 50, PANIC = 0.5, BUMP = 8, CRASH = 12, SOAK = 30, SLIP = 0.25, TALL = 0.5, ALOOF = 0.5, WET = 0.15, KIN = 0.35, NEED = 3, NAP = 2, ROAR = 3, SIDE = 3, SIGHT = 2;
   const FORT = 0.3, DARK = 0.5, AWAKE = 0.35, MEDDLE = 0.35, LIT = 2, WAIL = 3, LURE = 7, HIGH = 5, SPLASH = 3, GUARD = 4, FURY = 1.5, GUIDE = 3, PITS = 4, PITDMG = 26, HOLE = 1.8, TOUGH = 0.6, DARE = 5, SWEEP = 2, TWIST = 2, GIFT = 6, SHY = 0.35, DRY = 2, OIL = 2; // 第四卷：躲城裡、暗處、精神太好、別人插手、照亮範圍、哭聲、稻草人、旗號高度、潑水、斷後、紅旗
+
+  const CRIT = 0.15, CRIT_DMG = 1.5, BLOCK = 0.15, RAGE = 1.2, SIP = 5, UP = 1.1, ECHO = 0.2, FRESH = 1.2, PAIR = 1.2, SLY = 1.15, FEAST = 15; // 被動
 
   function rnd(S) {
     S.seed = (S.seed + 0x6d2b79f5) | 0;
@@ -72,7 +74,7 @@
         if (isMad(u) && S.units[u.mad].hp <= 0) calm(S, u); // 罵他的人已經飛走
         u.wary = u.brace = u.locked = false; S.fell = S.dared = false; S.active = u.id; S.moved = S.acted = S.lifted = false; S.prev = null;
         // 仍在準備絕招的人先等招式放完
-        u.ki = Math.min(MAX_KI, u.ki + 1); emit(S, 'turn', { u: u.id }); return;
+        u.ki = Math.min(MAX_KI, u.ki + 1); emit(S, 'turn', { u: u.id }); if (has1(u, 'tend')) mend(S, u, mates(S, u), SIP); if (has1(u, 'sip')) mend(S, u, [u], SIP); return;
       }
     }
   }
@@ -143,12 +145,27 @@
   // 往前打的絕招會打爛擋路的東西；建築物第一次打壞，第二次才倒
   const skillBreaks = (S, u, x, y) => (['front3', 'line'].includes(cls(u).skill.shape) ? skillArea(S, u, x, y).filter((p) => terr(tile(S, p.x, p.y)).block && !terr(tile(S, p.x, p.y)).fixed) : []);
 
+  // ---- 被動 ----
+  const has1 = (u, fx) => { const t = cls(u).trait; return !!t && t.fx === fx && !(PASSIVE[fx].luck && u.side); }; // 靠運氣的只給我方
+  const pop = (S, u) => emit(S, 'trait', { u: u.id, fx: cls(u).trait.fx });
+  const low = (u) => u.hp * 2 <= u.max;
+  const mates = (S, u) => alive(S, u.side).filter((v) => v !== u && dist(u, v) === 1 && !isDummy(v));
+  const mend = (S, u, l, n) => { l = l.filter((v) => v.hp < v.max); if (!l.length) return; pop(S, u); l.forEach((v) => { const amt = Math.min(n, v.max - v.hp); v.hp += amt; emit(S, 'heal', { u: v.id, amt, hp: v.hp }); }); };
+  const half = (d) => Math.max(1, Math.round(d / 2));
+  // 連打 n 下的總傷害；第一次受傷減半的人要扣掉
+  const total = (v, d, n = 1) => d * n - (d && has1(v, 'tough') && !v.dented ? d - half(d) : 0);
+  // 這一下用得到的被動，給預覽看
+  function perks(S, u, v, skill, magic) {
+    if (S.peace || v.side === u.side) return []; const p = predict(S, u, v, 1, magic), l = [];
+    if (!skill && has1(u, 'crit')) l.push('15% 機率爆擊'); if (has1(u, 'rage') && low(u)) l.push('受傷發威，攻擊加兩成'); if (has1(u, 'fresh') && v.hp === v.max) l.push('對方體力全滿，傷害加兩成'); if (!magic && has1(u, 'high') && p.dh > 0) l.push('站得高，傷害加一成'); if (!magic && has1(u, 'sly') && p.side) l.push('繞到側背，傷害再加 15%');
+    if (has1(v, 'pair') && mates(S, v).length) l.push(`${v.name}有伴，比較耐打`); if (has1(v, 'tough') && !v.dented) l.push(`${v.name}第一次受傷減半`); if (has1(v, 'echo') && dist(u, v) === 1) l.push(`${v.name}會彈回兩成傷害`); return l;
+  }
   // ---- 傷害 ----
   // 主將倒下後全軍大亂：攻擊與防禦都剩一半
   const isMad = (u) => u.mad !== undefined && u.mad !== null;
   const chief = (u) => u.leader || u.boss;
   const broken = (S, side) => S.units.some((u) => u.side === side && chief(u)) && !S.units.some((u) => u.side === side && chief(u) && u.hp > 0);
-  const atkOf = (S, u) => cls(u).atk * (broken(S, u.side) ? PANIC : 1) * (1 + TALL * tower(u)) * (u.boss && S.flood ? 1 - WET * S.flood : 1) * (u.mode === 'kin' ? KIN : 1), defOf = (S, u) => cls(u).def * (broken(S, u.side) ? PANIC : 1) * (isMad(u) ? TAUNT.def : 1);
+  const atkOf = (S, u) => cls(u).atk * (has1(u, 'rage') && low(u) ? RAGE : 1) * (broken(S, u.side) ? PANIC : 1) * (1 + TALL * tower(u)) * (u.boss && S.flood ? 1 - WET * S.flood : 1) * (u.mode === 'kin' ? KIN : 1), defOf = (S, u) => cls(u).def * (has1(u, 'pair') && mates(S, u).length ? PAIR : 1) * (broken(S, u.side) ? PANIC : 1) * (isMad(u) ? TAUNT.def : 1);
   const proud = (S, u, v) => (cls(v).aloof && u.side !== v.side && !tower(u) && S.units.some((o) => o.side === u.side && cls(o).stack) ? ALOOF : 1); // 呂布只把疊羅漢放在眼裡；沒人會疊就不算
   // 第四卷：看場合加減的傷害
   const litAt = (S, p) => S.tiles.some((r, y) => r.some((t, x) => t.k === 'k' && dist(p, { x, y }) <= LIT));
@@ -171,17 +188,19 @@
   function predict(S, u, v, power = 1, magic = false) {
     const side = sideOf(u, v), dh = tile(S, u.x, u.y).h - tile(S, v.x, v.y).h;
     const mul = magic ? 1 : [1, 1.15, 1.35][side] * (1 + Math.max(-0.3, Math.min(stageOf(S).slope && !u.side ? 0.6 : 0.3, dh * 0.1)));
-    const ease = (S.easy && u.side === 1 ? EASY_DMG : 1) * proud(S, u, v) * veil(S, u, v);
+    const ease = (S.easy && u.side === 1 ? EASY_DMG : 1) * proud(S, u, v) * veil(S, u, v) * (has1(u, 'fresh') && v.hp === v.max ? FRESH : 1) * (!magic && has1(u, 'high') && dh > 0 ? UP : 1) * (!magic && has1(u, 'sly') && side ? SLY : 1);
     const dmg = v.tied || v.locked ? 0 : Math.max(5, Math.round((atkOf(S, u) * power - defOf(S, v)) * mul * ease));
     const hit = Math.min(100, [85, 95, 100][side] - (terr(tile(S, v.x, v.y)).cover || 0));
     return { dmg, hit, side, dh };
   }
-  // 答題模式：答錯剩七成，連對三題起加兩成。a.right 沒給就是不用答題
-  const forceOf = (S, side, right) => (right ? ((S.streak || [0, 0])[side] + 1 >= COMBO ? HOT : 1) : WEAK);
+  // 答題模式：答錯剩七成，連對三題起加兩成，再乘上題目難度（a.level：0 簡單、1 普通、2 困難）。a.right 沒給就是不用答題
+  const forceOf = (S, side, right, level = 0) => (right ? ((S.streak || [0, 0])[side] + 1 >= COMBO ? HOT : 1) * LEVELS[level] : WEAK);
+  // 只有真的會造成傷害的出手才看難度；補血、催人、離間和各關的特殊行動不看
+  const levels = (S, a, u) => { const k = cls(u).skill; return !S.peace && (['attack', 'throw', 'toss'].includes(a.type) || (a.type === 'skill' && !k.heal && !k.haste && !k.charm)); };
   const scale = (dmg, m) => Math.max(1, Math.round(dmg * m));
   function answer(S, a, u) {
-    if (a.right === undefined) return 1; const m = forceOf(S, u.side, a.right); S.streak = S.streak || [0, 0]; const n = (S.streak[u.side] = a.right ? S.streak[u.side] + 1 : 0);
-    if (a.type !== 'taunt') { S.force = { m, side: u.side }; emit(S, 'answer', { u: u.id, right: a.right, n, hot: m > 1 }); } return m;
+    if (a.right === undefined) return 1; const level = levels(S, a, u) ? a.level || 0 : 0, m = forceOf(S, u.side, a.right, level); S.streak = S.streak || [0, 0]; const n = (S.streak[u.side] = a.right ? S.streak[u.side] + 1 : 0);
+    if (a.type !== 'taunt') { S.force = { m, side: u.side }; emit(S, 'answer', { u: u.id, right: a.right, n, level, hot: n >= COMBO }); } return m;
   }
   function hurt(S, v, dmg, why, extra = {}) {
     if (v.hp <= 0 || (S.peace && !extra.face)) return; if (v.tied || v.locked) { emit(S, 'miss', { u: v.id, text: v.tied ? '已經綁好了' : '推不動！' }); return; } if (stageOf(S).pray === v.k && tile(S, v.x, v.y).k === 'A') dmg = Math.max(1, Math.round(dmg / 2)); /* 祭壇上的燈會護著他 */ if (cls(v).boat) { if (stick(S, v)) return; dmg = Math.max(1, Math.round(dmg * 0.6)); } if (v.mode === 'kin') { emit(S, 'miss', { u: v.id, text: stageOf(S).talk ? '假裝沒打到' : '不痛不癢' }); return; } if (S.force && v.side !== S.force.side) dmg = scale(dmg, S.force.m); // 只影響打敵人的傷害
@@ -189,12 +208,20 @@
     if (st.duel && v.boss) dmg = Math.min(dmg, v.hp - 1); // 馬超打不累
     if (st.duel && foe && ((foe.leader && v.boss) || (foe.boss && v.leader)) && litAt(S, v)) S.bond = Math.max(S.bond || 0, foe.leader ? 2 : 1);
     if (!dmg) { emit(S, 'miss', { u: v.id, text: '還能再打！' }); return; }
+    if (!extra.face && has1(v, 'tough') && !v.dented) { v.dented = true; dmg = half(dmg); pop(S, v); }
+    if (!extra.face && !S.steady && has1(v, 'block') && rnd(S) < BLOCK) { dmg = half(dmg); pop(S, v); }
+    if (extra.crit) pop(S, foe); const fine = !low(v);
     v.hp = Math.max(0, v.hp - dmg);
     if (v.hp === 0 && st.seven === v.k) { v.hp = 1; v.tied = true; v.mad = null; v.doze = false; S.charges = S.charges.filter((c) => c.unit !== v.id); emit(S, 'hit', { u: v.id, dmg, hp: 1, why, ko: false, ...extra }); emit(S, 'tied', { u: v.id }); return; }
     if (v.hp === 0 && foe && st.dare === foe.k && v.side !== foe.side) foe.again = true; // 趙雲：打飛一個，馬上再來
     if (v.hp === 0 && st.coffin === v.k && !v.coffin) { v.coffin = true; v.hp = 1; emit(S, 'hit', { u: v.id, dmg, hp: 1, why, ko: false, ...extra }); v.hp = Math.round(v.max * 0.4); emit(S, 'coffin', { u: v.id, hp: v.hp }); return; }
     const i = S.charges.findIndex((c) => c.unit === v.id), broke = i >= 0; if (broke) S.charges.splice(i, 1);
     emit(S, 'hit', { u: v.id, dmg, hp: v.hp, why, ko: v.hp === 0, broke, ...extra });
+    if (v.hp > 0 && fine && low(v) && has1(v, 'rage')) pop(S, v);
+    if (foe && foe.side !== v.side && foe.hp > 0 && !extra.face) {
+      if (v.hp > 0 && has1(v, 'echo') && dist(foe, v) === 1) { const back = Math.min(foe.hp - 1, Math.max(1, Math.round(dmg * ECHO))); if (back > 0) { pop(S, v); foe.hp -= back; emit(S, 'hit', { u: foe.id, dmg: back, hp: foe.hp, why: '被彈回來', ko: false }); } } // 不會把人彈飛
+      if (v.hp === 0 && has1(foe, 'feast')) mend(S, foe, [foe], FEAST);
+    }
     if (v.hp === 0 && v.carry) { const { carry, hot } = v; v.carry = ''; v.hot = false; settle(S, carry, hot, [v]); }
     if (v.hp === 0 && v.side === 1 && stageOf(S).grace && S.brave) gain(S, 1, '光明正大打贏', v);
     if (v.hp === 0 && chief(v) && alive(S, v.side).length) emit(S, 'panic', { side: v.side, u: v.id });
@@ -364,7 +391,7 @@
   }
   function resolveSkill(S, u, x, y, m = 1) {
     const k = cls(u).skill, victims = skillVictims(S, u, x, y), area = skillArea(S, u, x, y);
-    emit(S, 'skill', { u: u.id, x, y, area, fx: k.fx, boost: m > 1 }); S.force = { m, side: u.side };
+    emit(S, 'skill', { u: u.id, x, y, area, fx: k.fx, boost: m >= HOT }); S.force = { m, side: u.side };
     const rubble = skillBreaks(S, u, x, y).map((p) => { const t = tile(S, p.x, p.y), was = t.k; if (terr(t).sturdy !== undefined && !t.worn) { t.worn = true; return { ...p, was, k: was, worn: true }; }
       delete t.worn; t.k = t.under || (was === 'r' ? 's' : 'd'); delete t.under; return { ...p, was, k: t.k }; });
     if (rubble.length) emit(S, 'smash', { tiles: rubble });
@@ -508,7 +535,7 @@
       answer(S, a, u); emit(S, 'attack', { u: u.id, v: v.id, face: u.face, ranged: dist(u, v) > 1 });
       if (S.peace) { push(S, u, v, u.face, 1); return; } // 只准推，不准打
       if (stageOf(S).grace && p.side === 2 && v.mode !== 'kin') { if (u.side) raise(S, -1, '手下偷襲，好丟臉', S.units.find((o) => o.k === stageOf(S).talk.to)); else gain(S, -1, '背後偷襲，沒風度', u); }
-      if (a.right || rnd(S) * 100 < p.hit || cls(v).boat) hurt(S, v, isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg, p.side === 2 ? '背後偷襲' : '', { by: u.id }); else emit(S, 'miss', { u: v.id }); feud(S, v, u);
+      if (a.right || rnd(S) * 100 < p.hit || cls(v).boat) { const crit = has1(u, 'crit') && a.right !== false && !S.steady && p.dmg > 0 && rnd(S) < CRIT, d = isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg; hurt(S, v, crit ? scale(d, CRIT_DMG) : d, p.side === 2 ? '背後偷襲' : '', { by: u.id, ...(crit ? { crit } : {}) }); } else emit(S, 'miss', { u: v.id }); feud(S, v, u);
       checkEnd(S);
     },
     skill(S, a, u) {
@@ -670,5 +697,5 @@
     if (S.over) S.active = null;
     return S.events;
   }
-  KC.engine = { lampsOn, inValley, canGuide, pitTiles, untieTiles, dareTiles, canQin, canSweep, canTwist, giftTiles, fuseTiles, oilTiles, GUIDE, TWIST, SWEEP, isDummy, litAt, veil, decoyTiles, lightTiles, snuffTiles, damTiles, canGrip, canWail, canFlag, canCover, canSplash, hostOf, LIT, WAIL, LURE, HIGH, SPLASH, GUARD, shut, within, canRoar, canTurn, canDrum, canPray, canLaunch, talkTo, canBow, canDebate, debateTiles, debateLines, topicOf, canShed, ROAR, SIDE, SIGHT, askTiles, canProbe, torchTiles, canBeg, canLeap, canFeint, canNap, canCower, NEED, NAP, riding, tower, stackTiles, canStack, rivalOf, bluffTiles, bluffLines, shotLine, canShoot, gateTiles, on, isMad, canTaunt, tauntTiles, tauntLines, rehearse, skillBreaks, canBlind, broken, liftTiles, canLift, throwTiles, tossTiles, throwPlan, tossPlan, create, act, active, alive, unitAt, tile, terr, cls, dist, dirTo, reach, pathOf, attackTiles, skillTiles, skillArea, skillVictims, predict, forecast, rnd, COST, MAX_KI, FIRE_DMG, COMBO, forceOf, scale };
+  KC.engine = { LEVELS, levels, total, perks, lampsOn, inValley, canGuide, pitTiles, untieTiles, dareTiles, canQin, canSweep, canTwist, giftTiles, fuseTiles, oilTiles, GUIDE, TWIST, SWEEP, isDummy, litAt, veil, decoyTiles, lightTiles, snuffTiles, damTiles, canGrip, canWail, canFlag, canCover, canSplash, hostOf, LIT, WAIL, LURE, HIGH, SPLASH, GUARD, shut, within, canRoar, canTurn, canDrum, canPray, canLaunch, talkTo, canBow, canDebate, debateTiles, debateLines, topicOf, canShed, ROAR, SIDE, SIGHT, askTiles, canProbe, torchTiles, canBeg, canLeap, canFeint, canNap, canCower, NEED, NAP, riding, tower, stackTiles, canStack, rivalOf, bluffTiles, bluffLines, shotLine, canShoot, gateTiles, on, isMad, canTaunt, tauntTiles, tauntLines, rehearse, skillBreaks, canBlind, broken, liftTiles, canLift, throwTiles, tossTiles, throwPlan, tossPlan, create, act, active, alive, unitAt, tile, terr, cls, dist, dirTo, reach, pathOf, attackTiles, skillTiles, skillArea, skillVictims, predict, forecast, rnd, COST, MAX_KI, FIRE_DMG, COMBO, forceOf, scale };
 })();

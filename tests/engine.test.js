@@ -39,6 +39,11 @@ test('輕鬆模式只幫我方', () => {
   const a = E.create('daxingshan', 1), b = E.create('daxingshan', 1, true), d = (S) => { const u = by(S, 'bandit'), v = by(S, 'liubei'); u.x = 6; u.y = 7; v.x = 5; v.y = 7; return [E.predict(S, u, v).dmg, E.predict(S, v, u).dmg]; };
   assert(by(b, 'liubei').hp > by(a, 'liubei').hp); assert.equal(by(b, 'bandit').hp, by(a, 'bandit').hp); assert(d(b)[0] < d(a)[0]); assert.equal(d(b)[1], d(a)[1]);
 });
+test('題目難度：普通加一成五、困難加三成，答錯不分難度；補血不受影響', () => {
+  const run = (right, level, n = 0, type = 'attack') => { const [S] = ready('guanyu', 5, 7), v = by(S, 'bandit'); v.x = 6; v.y = 7; v.hp = v.max = 500; v.face = 1; S.streak = [n, 0]; S.seed = 5; return E.act(S, { type, x: 6, y: 7, right, level }).find((e) => e.t === 'hit').dmg; };
+  for (const type of ['attack', 'skill']) { const base = run(undefined, 0, 0, type); [1, 1.15, 1.3].forEach((m, i) => { assert.equal(run(true, i, 0, type), Math.round(base * m)); assert.equal(run(true, i, 2, type), Math.round(base * 1.2 * m)); assert.equal(run(false, i, 5, type), Math.round(base * 0.7)); }); }
+  const [S, u] = ready('liubei', 5, 7); u.hp = 10; const h = E.act(S, { type: 'skill', x: 5, y: 7, right: true, level: 2 }).find((e) => e.t === 'heal' && e.u === u.id); assert.equal(h.amt, 35);
+});
 test('答題：答錯剩七成，連對三題起加兩成，答錯重算；不傷到規則外的人', () => {
   const run = (right, n = 0, type = 'skill') => { const [S] = ready('guanyu', 5, 7), v = by(S, 'bandit'); v.x = 6; v.y = 7; v.hp = v.max = 500; v.face = 1; S.streak = [n, 0]; S.seed = 5; const h = E.act(S, { type, x: 6, y: 7, right }).find((e) => e.t === 'hit'); assert(h); assert(!S.force); return [h.dmg, S.streak[0]]; };
   for (const type of ['skill', 'attack']) { const [base, n] = run(undefined, 2, type); assert.equal(n, 2); assert.deepEqual(run(true, 0, type), [base, 1]); assert.deepEqual(run(false, 5, type), [Math.round(base * 0.7), 0]); assert.deepEqual(run(true, 2, type), [Math.round(base * 1.2), 3]); }
@@ -121,7 +126,7 @@ test('便當：走上去就吃掉回血、不能收回；丟給人就由他吃�
 });
 test('黃巾軍會搬石頭；手滑先砸自己主將且留一口氣；預演不會手滑', () => {
   const [S] = scene('guanyu'); S.tiles.flat().forEach((t) => delete t.box); const b = put(S, 'bandit', 9, 5), boss = by(S, 'chengyuanzhi'); boss.x = 10; boss.y = 5; b.carry = 'r'; S.active = b.id; S.moved = S.acted = false;
-  const T = JSON.parse(JSON.stringify(S)); let own = 0, straight = 0; for (let i = 0; i < 60; i++) { const Q = JSON.parse(JSON.stringify(T)); Q.seed = i * 77; Q.units[boss.id].hp = 5; const ev = E.act(Q, { type: 'throw', x: 7, y: 5 }); if (ev.some((e) => e.t === 'slip')) { own++; assert.equal(Q.units[boss.id].hp, 1); } else straight++; } assert(own > 5 && straight > 30);
+  const T = JSON.parse(JSON.stringify(S)); let own = 0, straight = 0; for (let i = 0; i < 60; i++) { const Q = JSON.parse(JSON.stringify(T)); Q.seed = i * 77; Q.units[boss.id].hp = 5; Q.units[boss.id].dented = true; const ev = E.act(Q, { type: 'throw', x: 7, y: 5 }); if (ev.some((e) => e.t === 'slip')) { own++; assert.equal(Q.units[boss.id].hp, 1); } else straight++; } assert(own > 5 && straight > 30);
   b.carry = ''; S.tiles[5][8].k = 'r'; by(S, 'guanyu').x = 5; assert(ai.plan(S).some((a) => a.type === 'lift' || a.type === 'attack' || a.type === 'move'));
 });
 test('玩法逐關開放：第一關沒有便當、不能丟人、不能罵，敵人不會搬；不給規則就全部開放', () => {
@@ -334,3 +339,45 @@ test('五丈原：添過油風吹不熄，亮的燈少於三盞就輸，撐到�
   spotOf(S, '8').slice(1).forEach((p, i) => { if (i > 1) E.tile(S, p.x, p.y).k = '9'; }); assert.equal(E.lampsOn(S), 3); const v = E.alive(S, 1)[0], q = spotOf(S, '8')[0]; beside(S, v, q); turn(S, v); E.act(S, { type: 'snuff', x: q.x, y: q.y }); assert.equal(S.winner, 1);
   const [T, w] = ready4('wuzhang', 'jiangwei'); T.round = T.limit; for (let i = 0; i < 60 && !T.over; i++) E.act(T, { type: 'end', face: 0 }); assert.equal(T.winner, 0); assert(w.hp > 0);
 });
+
+// ---- 被動 ----
+// 平地上只留兩個人，互相面對面；k1 出手，k2 挨打
+function duel(k1, k2, more = [], stage = 'daxingshan') {
+  const S = E.create(stage, 3), all = []; S.tiles.flat().forEach((t) => { t.k = 'd'; t.h = 1; t.fire = 0; delete t.box; }); S.units.forEach((u) => { u.hp = 0; });
+  const seat = (k, side, x, y) => { const id = S.units.length, u = { id, k, side, x, y, mode: '', name: k, hp: 400, max: 400, ki: 2, ct: 0, face: side ? 2 : 0, leader: false, boss: false }; S.units.push(u); all.push(u); return u; };
+  seat(k1, 0, 5, 7); seat(k2, 1, 6, 7); more.forEach(([k, side, x, y]) => seat(k, side, x, y)); S.active = all[0].id; S.moved = S.acted = false; return [S, ...all];
+}
+const flip = (u, v) => { [u.side, v.side] = [v.side, u.side]; }, strike = (S, v, right = true) => E.act(S, { type: 'attack', x: v.x, y: v.y, right });
+test('被動資料：每個效果都有說明，名字不重複', () => { const l = Object.values(D.CLASSES).filter((c) => c.trait); assert.equal(l.length, 16); l.forEach((c) => { const P = D.PASSIVE[c.trait.fx]; assert(P && P.tag && P.text, c.name); }); assert.equal(new Set(l.map((c) => c.trait.name)).size, l.length); });
+test('關羽約一成五爆擊；答錯、敵方、預演都不會', () => {
+  const count = (side, right, steady) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel('guanyu', 'soldier'); S.seed = i * 7919; S.steady = steady; if (side) flip(u, v); const d = E.predict(S, u, v).dmg, ev = strike(S, v, right), h = ev.find((e) => e.t === 'hit' && e.u === v.id); if (h && h.crit) { n++; assert.equal(h.dmg, Math.round(d * 1.5)); assert(ev.some((e) => e.t === 'trait' && e.fx === 'crit')); } } return n / 1500; };
+  const r = count(0, true); assert(r > 0.11 && r < 0.19, r); assert.equal(count(0, false), 0); assert.equal(count(1, true), 0); assert.equal(count(0, true, true), 0);
+});
+test('槍兵約一成五擋掉一半，當敵人時不會', () => {
+  const count = (side) => { let n = 0; for (let i = 0; i < 1500; i++) { const [S, u, v] = duel('soldier', 'spear'); S.seed = i * 7919; if (!side) flip(u, v); const d = E.predict(S, u, v).dmg; strike(S, v); if (v.max - v.hp === Math.round(d / 2)) n++; else assert.equal(v.max - v.hp, d); } return n / 1500; };
+  const r = count(0); assert(r > 0.11 && r < 0.19, r); assert.equal(count(1), 0);
+});
+test('張飛體力剩一半以下才變兇，跨過時提醒一次', () => {
+  const [S, u, v] = duel('zhangfei', 'soldier'); const a = E.predict(S, u, v).dmg; u.hp = 201; assert.equal(E.predict(S, u, v).dmg, a); u.hp = 200; assert(E.predict(S, u, v).dmg > a);
+  u.hp = 205; S.active = v.id; assert(strike(S, u).some((e) => e.t === 'trait' && e.fx === 'rage')); S.acted = false; assert(!strike(S, u).some((e) => e.t === 'trait'));
+});
+test('先打先贏、站得高、繞路、有伴，都算進預測', () => {
+  const base = (k, set) => { const [S, u, v] = duel(k, 'soldier'); const a = E.predict(S, u, v).dmg; set(S, u, v); return [a, E.predict(S, u, v).dmg, E.perks(S, u, v).length]; };
+  let [a, b, n] = base('huangfu', (S, u, v) => { v.hp--; }); assert(a > b); assert.equal(n, 0); [a, b, n] = base('archer', (S) => { S.tiles[7][5].h = 2; }); assert(b > a * 1.15); assert.equal(n, 1); [a, b, n] = base('diaochan', (S, u, v) => { v.face = 0; }); assert(b > a * 1.4); assert.equal(n, 1);
+  const [S, u, v, w] = duel('guanyu', 'dengmao', [['soldier', 1, 7, 7]]), d = E.predict(S, u, v).dmg; w.x = 9; assert(E.predict(S, u, v).dmg > d);
+});
+test('程遠志只有第一次受傷減半，連打也只減第一下，預覽一致', () => {
+  const [S, u, v] = duel('archer', 'chengyuanzhi'); u.x = 3; const d = E.predict(S, u, v, 0.75).dmg, all = E.total(v, d, 2); E.act(S, { type: 'skill', x: 6, y: 7, right: true }); assert.equal(v.max - v.hp, all); assert.equal(all, d + Math.round(d / 2)); assert.equal(E.total(v, d, 2), d * 2);
+});
+test('曹操和董卓彈回兩成；遠遠打不會，也不會把人彈飛', () => {
+  for (const k of ['caocao', 'dongzhuo']) {
+    let [S, u, v] = duel('soldier', k); strike(S, v); assert.equal(u.max - u.hp, Math.round((v.max - v.hp) * 0.2)); [S, u, v] = duel('soldier', k); u.hp = 1; strike(S, v); assert.equal(u.hp, 1);
+    [S, u, v] = duel('xbow', k); u.x = 3; strike(S, v); assert(v.hp < v.max); assert.equal(u.hp, u.max); [S, u, v] = duel('soldier', k); v.hp = 1; strike(S, v); assert.equal(u.hp, u.max);
+  }
+});
+test('典韋打飛人回血；劉備幫隊友、王允幫自己回血，都不超過上限', () => {
+  let [S, u, v] = duel('dianwei', 'soldier', [['soldier', 1, 0, 0]]); u.hp = 100; v.hp = 1; strike(S, v); assert.equal(u.hp, 115); [S, u, v] = duel('dianwei', 'soldier', [['soldier', 1, 0, 0]]); u.hp = 395; v.hp = 1; strike(S, v); assert.equal(u.hp, 400);
+  const start = (k, hp) => { const [S, u, v, a, b] = duel('soldier', 'soldier', [[k, 0, 1, 1], ['spear', 0, 1, 2]]); u.x = 9; a.hp = b.hp = hp; a.ct = 99; E.act(S, { type: 'end' }); assert.equal(S.active, a.id); return [a.hp, b.hp]; };
+  assert.deepEqual(start('liubei', 100), [100, 105]); assert.deepEqual(start('liubei', 398), [398, 400]); assert.deepEqual(start('wangyun', 100), [105, 100]);
+});
+test('不准打架的關卡，被動不會觸發', () => { const [S, u, v] = duel('soldier', 'caocao', [], 'yuanmen'); const ev = strike(S, v); assert(!ev.some((e) => e.t === 'trait' || e.t === 'hit')); assert.equal(E.perks(S, u, v).length, 0); });

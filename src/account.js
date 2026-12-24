@@ -21,7 +21,7 @@
     return news;
   }
   async function sync(extra) {
-    const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && JSON.stringify(v).length > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
+    const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
     let cloud; try { cloud = await api('progress', { key: mine.key, put }, extra); } catch (e) { if (e.status === 401 || e.status === 409) { A.expired = true; A.note = '請重新登入'; A.onchange(); return false; } A.note = '還沒同步'; A.onchange(); throw e; }
     if (who !== mine) return false; const now = dirty(); for (const k in d) if (now[k] === d[k]) delete now[k]; raw.set(at('dirty'), Object.keys(now).length ? now : null);
     if (A.note === '還沒同步') A.note = ''; const news = take(cloud); A.onchange(news); return news;
@@ -40,12 +40,21 @@
     if (who && !force) { clearTimeout(timer); timer = 0; try { await A.flush(); } catch { return false; } if (!who) return true; }
     await api('logout'); if (who && !Object.keys(dirty()).length) KEYS.forEach((k) => raw.set(at(k), null)); leave(); return true;
   };
+  // 老師發布的全校題庫：整台共用一份，登入後才拿來用。版本沒變就不重新下載
+  let school = raw.get('sgxz-school') || { version: '' }, asked = 0; const keepSchool = (b) => { school = b; raw.set('sgxz-school', b); };
+  A.school = {
+    get bank() { return who && school.list ? school : null; }, get info() { return school; }, get teacher() { return !!who && who.role === 'teacher' && A.online; },
+    async refresh(force) { if (!who || !A.online || A.expired || (!force && Date.now() - asked < 300000)) return false; asked = Date.now(); const b = await api('bank', { action: 'get', version: school.version }, { signal: AbortSignal.timeout(60000) }); if (b.version === school.version) return false; keepSchool(b); return true; },
+    async publish(list, only) { const b = await api('bank', { action: 'publish', version: school.version, list, only }, { signal: AbortSignal.timeout(60000) }); keepSchool({ ...b, list, only }); },
+    async recall() { keepSchool(await api('bank', { action: 'recall', version: school.version })); },
+  };
   A.boot = async () => {
     let user; try { user = await api('me'); } catch (e) { A.ready = true; A.online = e.status !== -1; if (who) A.note = '還沒同步'; A.onchange(); return; }
     A.ready = A.online = true; A.mustChange = !!user.mustChange;
     if (!user.role || user.mustChange) { if (who) return leave(); A.onchange(); return; }
     if (!who || who.key !== user.key) return void enter(user).catch((e) => { A.note = e.message; A.onchange(); });
     try { flying = sync(); await flying; } catch { /* 狀態已標示 */ } finally { flying = null; }
+    A.school.refresh(true).catch(() => { /* 先用上次的題庫 */ });
   };
   if (typeof document === 'undefined') return;
   addEventListener('storage', (e) => { if (e.key === WHO) location.reload(); }); // 另一個分頁換了帳號

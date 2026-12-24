@@ -3,7 +3,8 @@
 // 第四關起，兩種玩家都懂當關重點（疊羅漢、離間、騙路⋯⋯），由 coach.js 決定。
 // 用法 node tests/balance.js [每組局數] [quiz|play] [從第幾關] [到第幾關]；quiz 只測答題模式（不同答對率）
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
-require('../src/data.js'); require('../src/engine.js'); require('../src/ai.js'); require('./coach.js');
+require('../src/questions.js'); require('../src/data.js'); require('../src/engine.js'); require('../src/ai.js'); require('./coach.js');
+const any = (l) => l[Math.floor(Math.random() * l.length)];
 const { engine: E, ai, coach, data: D } = globalThis.KC, N = +process.argv[2] || 150;
 function novice(S) {
   const u = E.active(S), foes = E.alive(S, 1).filter((v) => v.mode !== 'kin'), home = { x: u.x, y: u.y }, near = () => Math.min(...foes.map((v) => E.dist(u, v)));
@@ -35,16 +36,21 @@ function jeerer(S) {
   if (t) { const o = E.tauntLines(S, u, E.unitAt(S, t.x, t.y)), good = Math.random() < 0.7; j = { type: 'taunt', ...t, pick: o.findIndex((x) => x.ok === good) }; }
   Object.assign(u, home); return j ? [...(m ? [m] : []), j, { type: 'end' }] : l;
 }
+// 同時只開幾個 worker，免得幾百個一起搶 CPU 反而更慢
+async function pool(jobs) {
+  const out = [], run = (w) => new Promise((ok, no) => new Worker(__filename, { workerData: w }).on('message', ok).on('error', no)); let next = 0;
+  await Promise.all(Array.from({ length: Math.max(1, require('node:os').cpus().length - 4) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await run(jobs[i]); } })); return out;
+}
 const WHO = ['熟手', '新手', '搬砸', '罵陣'];
 if (!isMainThread) {
   const { id, easy, rookie, n, full, p } = workerData, r = { id, easy, rookie, full, p, asked: 0, win: 0, turns: 0, stuck: 0 };
   for (let i = 0; i < n; i++) {
     const S = E.create(id, i * 97 + 1, easy, full ? undefined : D.rulesOf(id)); let t = 0;
-    while (!S.over && t < 400) { t++; for (const a of coach.plan(S, [ai.plan, novice, thrower, jeerer][rookie])) { if (S.over) break; if (E.riding(S.units[S.active]) && a.type !== 'end') continue; if (p !== undefined && E.active(S).side === 0 && ['attack', 'skill', 'throw', 'toss', 'shoot', 'bluff', 'roar', 'debate', 'drum', 'pray', 'launch', 'talk', 'shed', 'cower', 'decoy', 'light', 'grip', 'wail', 'flag', 'dam', 'cover', 'splash', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) { r.asked++; a.right = Math.random() < p; } E.act(S, a); const on = E.alive(S).map((u) => u.x + ',' + u.y); if (new Set(on).size !== on.length) throw new Error('單位重疊'); } }
+    while (!S.over && t < 400) { t++; for (const a of coach.plan(S, [ai.plan, novice, thrower, jeerer][rookie])) { if (S.over) break; if (E.riding(S.units[S.active]) && a.type !== 'end') continue; if (p !== undefined && E.active(S).side === 0 && ['attack', 'skill', 'throw', 'toss', 'shoot', 'bluff', 'roar', 'debate', 'drum', 'pray', 'launch', 'talk', 'shed', 'cower', 'decoy', 'light', 'grip', 'wail', 'flag', 'dam', 'cover', 'splash', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) { r.asked++; a.right = Math.random() < p; a.level = any(KC.questions.builtin).level; } E.act(S, a); const on = E.alive(S).map((u) => u.x + ',' + u.y); if (new Set(on).size !== on.length) throw new Error('單位重疊'); } }
     if (!S.over) r.stuck++; else if (S.winner === 0) r.win++; r.turns += t;
   }
   parentPort.postMessage(r);
-} else Promise.all((process.argv[3] === 'quiz' ? [[true, 1, false, 0.9], [true, 1, false, 0.6], [true, 1, false, 0.3], [true, 2, false, 0.6], [false, 0, false, 0.9], [false, 0, false, 0.6]] : [[true, 1], [true, 2], [true, 3], [true, 0], [false, 1], [false, 2], [false, 3], [false, 0], [true, 1, true], [false, 0, true]]).flatMap(([easy, rookie, full, p]) => D.STAGES.slice((process.argv[4] || 1) - 1, process.argv[5] || 99).map((s) => new Promise((ok, no) => new Worker(__filename, { workerData: { id: s.id, easy, rookie, full, p, n: N } }).on('message', ok).on('error', no))))).then((rs) => {
+} else pool((process.argv[3] === 'quiz' ? [[true, 1, false, 0.9], [true, 1, false, 0.6], [true, 1, false, 0.3], [true, 2, false, 0.6], [false, 0, false, 0.9], [false, 0, false, 0.6]] : [[true, 1], [true, 2], [true, 3], [true, 0], [false, 1], [false, 2], [false, 3], [false, 0], [true, 1, true], [false, 0, true]]).flatMap(([easy, rookie, full, p]) => D.STAGES.slice((process.argv[4] || 1) - 1, process.argv[5] || 99).map((s) => ({ id: s.id, easy, rookie, full, p, n: N })))).then((rs) => {
   let ok = true; rs.forEach((r) => { const w = r.win / N; if (r.stuck > N * 0.03) ok = false; if (r.easy && r.rookie && w < (r.p < 0.5 ? 0.6 : 0.7)) ok = false; if (!r.easy && !r.rookie && r.p === undefined && (w < 0.45 || w > 0.98)) ok = false; console.log(r.easy ? '輕鬆' : '挑戰', WHO[r.rookie], r.id.padEnd(11), w.toFixed(2), (r.turns / N).toFixed(0) + ' 次行動', r.full ? '（全部玩法）' : '', r.p === undefined ? '' : `答對率 ${r.p}，答 ${(r.asked / N).toFixed(0)} 題`, r.stuck ? '卡住 ' + r.stuck : ''); });
   console.log(ok ? '平衡通過' : '平衡失敗'); process.exitCode = ok ? 0 : 1;
 });

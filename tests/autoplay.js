@@ -10,7 +10,7 @@
       if (!shown('#modal')) return false;
       const big = $('#sheet .big'); if (big) return true;
       const opts = [...document.querySelectorAll('#sheet .opts [data-v]:not([disabled])')];
-      if (opts.length) { stat.asked++; const q = $('#sheet').textContent, l = [...KC.questions.builtin].find((o) => q.includes(o.q)); const right = Math.random() < rate; (opts.find((b) => l && (+b.dataset.v === l.answer) === right) || opts[0]).click(); } else { const go = $('#sheet .go'); if (go) go.click(); }
+      if (opts.length) { stat.asked++; const q = $('#sheet').textContent, l = [...KC.questions.builtin, ...((JSON.parse(localStorage.getItem(KC.account.at('sgxz-bank'))) || {}).list || [])].find((o) => q.includes(o.q) && o.options.every((x) => q.includes(KC.questions.bare(x)))); const right = Math.random() < rate; (opts.find((b) => l && (+b.dataset.v === l.answer) === right) || opts[0]).click(); } else { const go = $('#sheet .go'); if (go) go.click(); }
       await sleep(30);
     } throw Error('小卡關不掉：' + $('#sheet').textContent.slice(0, 60));
   }

@@ -22,3 +22,16 @@ test('擋下外站、缺標頭、壞資料、過大資料與未開放的帳號�
   const s = school(), a = await login(s, 'test-a'); assert.equal((await a.c('me', {}, { origin: 'https://evil.test' })).status, 403); assert.equal((await a.c('me', {}, { 'x-kingdomchess': '' })).status, 403); assert.equal((await a.c('me', '不是 JSON')).status, 400); assert.equal((await a.c('progress', 'x'.repeat(1000001))).status, 413);
   assert.equal((await a.c('progress', { key: a.u.key, put: { done: ['<img>'] } })).status, 400); s.seen.length = 0; assert.equal((await a.c('admin/users')).status, 404); assert.deepEqual(s.seen, []);
 });
+test('含圖的大題庫也能同步到帳號', async () => {
+  const s = school(), a = await login(s, 'test-t'), list = Array.from({ length: 300 }, (_, i) => ({ id: 'q' + i, q: '題'.repeat(150), options: ['一', '二', '三', '四'], answer: 0, why: '解'.repeat(150), level: 1, ...(i < 16 && { img: 'data:image/webp;base64,' + 'A'.repeat(30000) }) })), bank = { list, only: true };
+  const size = new Blob([JSON.stringify(bank)]).size; assert.ok(size > 700000 && size < 800000, String(size)); assert.equal((await a.c('progress', { key: a.u.key, put: { bank, done: ['daxingshan'] } })).status, 200); assert.deepEqual((await a.c('progress', { key: a.u.key })).bank, bank);
+});
+test('全校題庫：只有老師能發布與收回，學生登入才讀得到，版本沒變不重送', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), list = [{ id: 'q1', q: '題', options: ['一', '二', '三', '四'], answer: 2, why: '', level: 2, img: 'https://example.com/a.png', extra: 1 }], B = (x, b) => x.c('bank', b);
+  assert.equal((await B({ c: client(s) }, { action: 'get' })).status, 401); assert.equal((await B(a, { action: 'get' })).version, ''); assert.equal((await B(a, { action: 'publish', version: '', list })).status, 403); assert.equal((await B(a, { action: 'recall', version: '' })).status, 403);
+  const p = await B(t, { action: 'publish', version: '', list, only: true, by: '冒名' }); assert.equal(p.status, 200); assert.equal(p.by, '測試老師'); const g = await B(a, { action: 'get', version: '' }); assert.equal(g.only, true); assert.equal(g.list[0].answer, 2); assert.equal(g.list[0].extra, undefined); assert.equal((await B(a, { action: 'get', version: p.version })).list, undefined);
+  assert.equal((await B(t, { action: 'publish', version: '', list })).status, 409); assert.equal((await B(t, { action: 'nope' })).status, 404);
+  for (const bad of [[], [{ ...list[0], answer: 4 }], [{ ...list[0], options: ['一'] }], [{ ...list[0], img: 'javascript:alert(1)' }], [{ ...list[0], img: 'https://x/"onerror=' }], [list[0], list[0]]]) assert.equal((await B(t, { action: 'publish', version: p.version, list: bad })).status, 400);
+  const r = await B(t, { action: 'recall', version: p.version }); assert.equal(r.status, 200); const e = await B(a, { action: 'get', version: p.version }); assert.equal(e.version, r.version); assert.equal(e.list, undefined); assert.deepEqual((await a.c('progress', { key: a.u.key })).done, []);
+});
+test('進度：看過的被動說明也存得進去', async () => { await import('../src/data.js'); const s = school(), a = await login(s, 'test-a'), learned = Object.keys(globalThis.KC.data.PASSIVE).map((k) => 'trait-' + k); assert.ok(learned.length); assert.deepEqual((await a.c('progress', { key: a.u.key, put: { learned } })).learned, learned); });

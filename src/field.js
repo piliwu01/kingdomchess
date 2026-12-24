@@ -278,6 +278,7 @@
         say(e.u, BLIND_SAY[Math.floor(Math.random() * BLIND_SAY.length)]); await tween(700, (k) => { u.ox = Math.sin(k * 24) * 12; u.lift = Math.abs(Math.sin(k * 12)) * 8; }); u.ox = u.lift = 0; u.hay = false; burst(2, u.x, u.y, 110, 460, 'fxt'); floatText(u, '少一回合', '#ffc53d', 28); await wait(420);
       } else if (e.t === 'turn') { active = e.u; u.pose = 0; u.brace = u.locked = false; u.hoarse = !!S.units[e.u].hoarse; focus(u); }
       else if (e.t === 'answer') {
+        const up = e.right && e.level ? ['', '普通題！威力加一成五', '難題！威力加三成'][e.level] : ''; if (up) floatText(u, up, '#ffc53d', 28, 0, e.hot ? 128 : 92);
         if (e.hot) { popIcon(u, 'ui/combo', 1100, 58); floatText(u, `連對 ${e.n} 題！威力加兩成`, '#ffc53d', 28, 0, 92); await tween(500, (k) => { u.scale = 1 + Math.sin(k * Math.PI) * 0.22; }); u.scale = 1; await wait(250); }
         else if (!e.right) { // 絆一跤，再勉強出手
           say(e.u, any(stg().solemn && !['guanold', 'kongold'].includes(u.k) ? SOLEMN.oops : OOPS[u.k])); popIcon(u, 'ui/oops', 1400, 60); u.pose = 2; const s = Math.random() < 0.5 ? -1 : 1;
@@ -300,6 +301,7 @@
         else if (e.ko) { u.carry = ''; u.hay = false; say(e.u, lines(u, 'ko')); await wait(750); const s = pos(u.x, u.y).x > 0 ? 1 : -1; await tween(620, (k) => { u.lift = k * k * 620; u.ox = s * k * 330; u.spin = s * k * 14; u.scale = 1 - k * 0.8; }); u.gone = true; const p = pos(u.x, u.y), sx = p.x + s * 330, sy = p.y - 620; add(420, (k) => label('✦', sx, Math.max(sy, -90), 46 * Math.sin(k * Math.PI) + 1, '#fff')); }
         else { if (!group && Math.random() < 0.35) say(e.u, lines(u, 'hit')); await wait(group ? 90 : 260); }
       } else if (e.t === 'miss') { floatText(u, e.text || '沒打中', '#cfe9ff', 26); await tween(260, (k) => { u.ox = Math.sin(k * Math.PI) * 26; }); u.ox = 0; await wait(250); }
+      else if (e.t === 'trait') { const T = CLASSES[u.k].trait, P = KC.data.PASSIVE[e.fx], big = e.fx === 'crit'; if (hooks.trait) await hooks.trait(u, e.fx); floatText(u, `${T.name}・${P.cry}`, '#ffe27a', big ? 34 : 25, 0, 58); if (big) { burst(0, u.x, u.y, 130, 420); if (!calm) await shake(); } else await wait(260); }
       else if (e.t === 'heal') { u.hp = e.hp; hpNow(u); floatText(u, '+' + e.amt, '#8cf07a', 32); await wait(220); }
       else if (e.t === 'haste') { floatText(u, e.slow ? '慢半拍⋯⋯提早一點' : '馬上行動！', '#ffc53d', 28); await wait(400); }
       else if (e.t === 'push') { u.pose = 2; await path(u, e.path, undefined, true); }
