@@ -67,7 +67,7 @@
   function goal() {
     const st = stage(), S = G.S, one = (side, icon) => { const bad = E.broken(S, side), h = S.units.find((u) => (side ? u.boss : u.leader)); if (!h) return ''; return `<span class="${bad ? 'bad' : ''}">${ic(bad ? 'panic' : icon)}${side ? h.name : CLASSES[h.k].name}${bad ? '大亂' : ''}</span>`; };
     const left = (k) => S.tiles.flat().filter((t) => t.k === k).length, next_ = st.thunder ? st.thunder - (S.round % st.thunder) : 0;
-    const more = [S.flood ? `水位 ${S.flood}` : '', st.win === 'burn' ? `糧倉剩 ${left('L')} 座` : '', st.locks ? `還有 ${left('K')} 道門` : '', st.win === 'leap' ? `馬兒心情 ${S.spur}／${E.NEED}` : '', S.ferry ? (S.round < S.ferry.round ? `渡船再 ${S.ferry.round - S.round} 輪靠岸` : '渡船到了，快上船！') : '', st.win === 'fleet' && S.cheer >= S.top ? '東風來了，去江邊放火船！' : '', st.shed && S.units.find((u) => u.leader).hid ? '敵人找不到曹操' : '', st.save ? `已離開 ${S.saved}／${S.need} 人` : '', st.flee ? runs() : '', st.grip ? (S.units.find((u) => u.leader).hold != null ? '牽著魯肅' : '還沒牽到魯肅') : '', S.raft ? '敵營泡在水裡' : '', st.maze ? '每輪石頭都會換位' : '', st.stars ? `亮著 ${E.lampsOn(S)} 盞，少於 ${st.stars} 盞就輸` : '', st.seven && S.units.find((u) => u.boss).tied ? '抓到了，快去鬆綁' : '', st.dare ? (S.units.some((u) => u.k === 'hanson' && u.hp > 0) ? `韓家兒子剩 ${S.units.filter((u) => u.k === 'hanson' && u.hp > 0).length} 個` : '只剩韓德了') : '', st.valley ? (S.doused ? '下雨了，火熄了' : S.lit ? '山谷著火了' : E.inValley(S, S.units.find((u) => u.boss)) ? '他進山谷了，快點引線' : '他還在山谷外') : '', next_ ? (next_ === 1 ? '這輪結束就打雷！' : `再 ${next_} 輪打雷`) : ''].filter(Boolean).map((t) => `（${t}）`).join('');
+    const more = [!st.win && !S.peace ? `敵人剩 ${E.alive(S, 1).filter((u) => u.mode !== 'kin' && !E.isDummy(u)).length} 人` : '', S.flood ? `水位 ${S.flood}` : '', st.win === 'burn' ? `糧倉剩 ${left('L')} 座` : '', st.locks ? `還有 ${left('K')} 道門` : '', st.win === 'leap' ? `馬兒心情 ${S.spur}／${E.NEED}` : '', S.ferry ? (S.round < S.ferry.round ? `渡船再 ${S.ferry.round - S.round} 輪靠岸` : '渡船到了，快上船！') : '', st.win === 'fleet' && S.cheer >= S.top ? '東風來了，去江邊放火船！' : '', st.shed && S.units.find((u) => u.leader).hid ? '敵人找不到曹操' : '', st.save ? `已離開 ${S.saved}／${S.need} 人` : '', st.flee ? runs() : '', st.grip ? (S.units.find((u) => u.leader).hold != null ? '牽著魯肅' : '還沒牽到魯肅') : '', S.raft ? '敵營泡在水裡' : '', st.maze ? '每輪石頭都會換位' : '', st.stars ? `亮著 ${E.lampsOn(S)} 盞，少於 ${st.stars} 盞就輸` : '', st.seven && S.units.find((u) => u.boss).tied ? '抓到了，快去鬆綁' : '', st.dare ? (S.units.some((u) => u.k === 'hanson' && u.hp > 0) ? `韓家兒子剩 ${S.units.filter((u) => u.k === 'hanson' && u.hp > 0).length} 個` : '只剩韓德了') : '', st.valley ? (S.doused ? '下雨了，火熄了' : S.lit ? '山谷著火了' : E.inValley(S, S.units.find((u) => u.boss)) ? '他進山谷了，快點引線' : '他還在山谷外') : '', next_ ? (next_ === 1 ? '這輪結束就打雷！' : `再 ${next_} 輪打雷`) : ''].filter(Boolean).map((t) => `（${t}）`).join('');
     const good = st.cheer ? `<span class="meter good">${st.cheer.name}<i><em style="width:${(S.cheer / S.top) * 100}%"></em></i>${S.cheer}／${S.top}</span>` : '';
     const bar = good + (st.meter ? `<span class="meter${S.meter >= S.full * 0.6 ? ' hot' : ''}">${st.meter.name}<i><em style="width:${(S.meter / S.full) * 100}%"></em></i>${S.meter}／${S.full}</span>` : '');
     $('#goal').innerHTML = `<b>${st.goal}${st.limit ? `（第 ${Math.min(G.S.round, G.S.limit)}／${G.S.limit} 輪）` : ''}${more}</b>${bar}${one(0, 'leader')}${(st.peace && st.meter) || st.talk ? '' : one(1, 'boss')}`;
@@ -154,7 +154,7 @@
   }
 
   // ---------- 畫面 ----------
-  let tipTimer = 0; function tip(t) { const el = $('#tip'); el.textContent = t; el.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.hidden = true; }, 2600); }
+  let tipTimer = 0; function tip(t, ms = 2600) { const el = $('#tip'); el.textContent = t; el.className = ''; el.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.hidden = true; }, ms); }
   function renderOrder() { $('#order').innerHTML = G.S.over ? '' : E.forecast(G.S, 8).map((o) => { const u = G.S.units[o.id]; return `<span class="pic ${u.side ? 'foe' : ''}"><img src="${face(u.k)}" alt="${u.name}">${o.type === 'charge' ? '<b>絕招</b>' : ''}</span>`; }).join(''); }
   const pic = (u) => `<img class="bust ${u.side ? 'foe' : ''}" src="${face(u.k)}" alt="">`;
   const vital = (u) => `<div class="hp ${u.side ? 'foe' : ''}"><i style="width:${(u.hp / u.max) * 100}%"></i><b>${u.hp}／${u.max}</b></div><span class="ki" role="img" aria-label="氣 ${u.ki}"><em>氣</em>${[0, 1, 2].map((i) => ic(i < u.ki ? 'ki' : 'ki0')).join('')}</span>`;
@@ -164,13 +164,20 @@
     return l.map((t) => `<small class="panic">${t}</small>`).join('');
   }
   function card(id) {
-    const u = G.S.units[id], el = $('#card'); if (!u || u.hp <= 0 || (human() && u.id === me().id)) { el.hidden = true; return; } const c = CLASSES[u.k], t = E.tile(G.S, u.x, u.y); el.hidden = false;
+    const u = G.S.units[id], el = $('#card'); if (!u || u.hp <= 0 || (human() && u.id === me().id)) { el.hidden = true; return; } const c = CLASSES[u.k], t = E.tile(G.S, u.x, u.y); el.hidden = false; el.dataset.id = id;
     el.innerHTML = `${pic(u)}<div><strong>${u.name}</strong>${vital(u)}<small class="joke">「${c.title}」</small>${E.broken(G.S, u.side) ? '<small class="panic">大亂：攻擊、防禦減半</small>' : ''}${E.tower(u) ? `<small class="panic">疊羅漢 ${E.tower(u) + 1} 層</small>` : ''}${u.lost ? `<small class="panic">${u.mode === 'kin' ? '聽進去了，暫時不鬧' : '被騙走了，暫時不打人'}</small>` : u.mode === 'kin' ? `<small class="panic">${{ guanyu: '守在路口，誰都打不動', huangzhong: '捨不得真打，只比風度', guotai: '看到刀就會趕人' }[u.k] || '怎麼打都不痛，只追關羽'}</small>` : ''}${u.cry ? '<small class="panic">嚇哭了，會讓路</small>' : ''}${u.brace ? '<small class="panic">斷後中，受傷減半</small>' : ''}${u.fury ? '<small class="panic">下一擊加五成</small>' : ''}${u.hold != null ? '<small class="panic">牽著魯肅</small>' : ''}${aura(u)}${u.hoarse ? '<small class="panic">喉嚨沙啞，要休息</small>' : ''}${u.hid ? '<small class="panic">敵人找不到他</small>' : ''}${u.robe ? '<small class="panic">穿著紅袍，被當成曹操</small>' : ''}${c.boat ? `<small class="panic">朝外 ${(u.load || [0, 0])[u.turned ? 1 : 0]}／${E.SIDE} 捆，另一邊 ${(u.load || [0, 0])[u.turned ? 0 : 1]}／${E.SIDE} 捆</small>` : ''}${u.guise ? `<small class="panic">變裝中${u.asked ? '，已被盤問一次' : ''}</small>` : ''}${u.doze && !u.cry ? '<small class="panic">睡著了，少一回合</small>' : ''}${c.aloof && u.side && G.S.units.some((o) => !o.side && CLASSES[o.k].stack) ? '<small class="panic">沒疊羅漢打他，傷害減半</small>' : ''}${E.isMad(u) ? `<small class="panic">抓狂：只追${G.S.units[u.mad].name}</small>` : ''}<small>腳下：${TERRAIN[t.k].name}，高度 ${t.h}</small></div><p>絕招：<b>${c.skill.name}</b><br>${c.skill.text}</p>`;
   }
   const thing = (p) => { const t = E.tile(G.S, p.x, p.y); return t.box ? LIFT.box : LIFT[t.k]; };
   // 答題模式：預測先當作答對（含連對加成），另外註明答錯會怎樣
-  const edge = (d, v) => (G.quiz && v.side !== me().side ? E.scale(d, E.forceOf(G.S, me().side, true)) : d);
-  const stake = () => (!G.quiz ? '' : G.S.peace && !SELF[mode] ? '<small>答錯：他很快又會擠回來</small>' : SELF[mode] ? `<small>${SELF[mode].no}</small>` : mode === 'torch' ? '<small>答對一定燒起來，答錯只有七成機會</small>' : mode === 'skill' && CLASSES[me().k].skill.charm ? '<small>答錯：他打自己人只剩七成力</small>' : `<small>${E.forceOf(G.S, me().side, true) > 1 ? '答對威力加兩成，答錯剩七成' : '答錯只剩七成威力'}</small>`);
+  const edge = (d, v, right = true) => (G.quiz && v.side !== me().side ? E.scale(d, E.forceOf(G.S, me().side, right)) : d);
+  const line = (v, ok, no) => `${v.name}：${v.hp} → <strong>${ok || '打飛！'}</strong>${!G.quiz || no === undefined || no === ok ? '' : `<span class="wrong">（答錯 ${no || '也打飛'}）</span>`}`;
+  // 絕招現在放了也沒用：回傳原因
+  const helps = (p) => { const S = G.S, u = me(), k = CLASSES[u.k].skill, l = E.skillVictims(S, u, p.x, p.y); return k.heal ? l.some((v) => v.hp < v.max) : l.length > 0 || E.skillBreaks(S, u, p.x, p.y).length > 0; };
+  function noSkill() {
+    const u = me(), k = CLASSES[u.k].skill; if (u.ki < E.COST) return `差 ${E.COST - u.ki} 點氣`; if (u.carry) return '手上有東西';
+    return k.charge || E.skillTiles(G.S, u).some(helps) ? '' : k.heal ? '沒人受傷' : k.haste ? '旁邊沒人' : '搆不到';
+  }
+  const stake = (told) => (!G.quiz ? '' : G.S.peace && !SELF[mode] ? '<small>答錯：他很快又會擠回來</small>' : SELF[mode] ? `<small>${SELF[mode].no}</small>` : mode === 'torch' ? '<small>答對一定燒起來，答錯只有七成機會</small>' : mode === 'skill' && CLASSES[me().k].skill.charm ? '<small>答錯：他打自己人只剩七成力</small>' : mode === 'skill' && CLASSES[me().k].skill.haste ? '<small>答錯：他只會提早一點行動</small>' : E.forceOf(G.S, me().side, true) > 1 ? `<small>連對加成：答對威力多兩成${told ? '' : '，答錯剩七成'}</small>` : told ? '' : '<small>答錯只剩七成威力</small>');
   // 會打到敵人的出手才要答題；丟便當、丟隊友、空扔不用
   function graded(a) {
     if (!G.quiz) return false; const S = G.S, u = me(), foe = (l) => l.some((h) => h.v.side !== u.side); if (['shoot', 'attack', 'torch', 'cower', 'feint', 'nap', 'roar', 'drum', 'pray', 'launch', 'shed', 'debate', 'grip', 'wail', 'flag', 'cover', 'splash', 'decoy', 'light', 'dam', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) return true; if (a.type === 'skill') return !S.peace || E.skillVictims(S, u, a.x, a.y).some((v) => v.side !== u.side);
@@ -179,23 +186,26 @@
   const held = (u) => (u.hot ? '火球' : LIFT[u.carry].name);
   const facesFor = () => [0, 1, 2, 3].map((d) => [d, F.screenDir(d)]).sort((a, b) => [3, 0, 2, 1].indexOf(a[1]) - [3, 0, 2, 1].indexOf(b[1]));
   // 只提示這一關正在教的東西；基本操作只在第一關提示
+  const c1 = (u) => CLASSES[u.k].range[1] === 1; // 只能近身打的人
   function tutorial() {
     const st = stage(), S = G.S, u = me(), n = G.turns, m = S.moved, a = S.acted, base = st.tutorial, new_ = (k) => st.teach.includes(k) && E.on(S, k); if (G.two || u.side) return '';
     if (mode === 'taunt') return new_('taunt') ? (target ? '看他的綽號，挑一句戳中痛處！' : '點一個敵人，準備開罵。') : '';
     if (mode === 'toss') return new_('grab') ? '點要丟去的地方。瞄準別的敵人，兩個都會痛！' : '';
     if (mode === 'throw') return u.carry === 'box' ? (new_('box') ? '丟給隊友吃，或丟在地上引誘敵人。' : '') : new_('lift') ? '點要砸的地方，先看會砸到誰。' : '';
     if (mode === 'lift') return new_('lift') || new_('box') ? (target ? '按「搬起來！」，把它高高舉起。' : '點黃色格子，選要搬的東西。') : '';
-    if (base && mode === 'move') return '藍色格子都能走。按錯可以收回。'; if (base && mode === 'attack') return '點黃色範圍內的敵人，先看預測再決定。'; if (base && mode === 'face') return '最後選面向。別把背後留給敵人。'; if (mode) return '';
+    if (base && mode === 'move') return `藍色格子都能走。按錯可以收回。${F.close() ? '拖曳地圖能看別處。' : ''}`; if (base && mode === 'attack') return '點黃色範圍內的敵人，先看預測再決定。'; if (base && mode === 'face') return '選面向：背後挨打最痛，讓臉對著敵人。'; if (mode) return '';
     if (u.carry && !a) return u.carry === 'box' ? (new_('box') ? '便當拿好了，按「扔」丟出去！' : '') : new_('lift') ? '東西舉好了，按「扔」砸人！' : '';
     const foe = E.attackTiles(S, u).some((p) => { const v = E.unitAt(S, p.x, p.y); return v && v.side; }), near = a ? [] : E.liftTiles(S, u);
-    if (base && n < 4) return !m && !a ? '先按「移動」靠近敵人。' : !a ? '搆得到敵人就攻擊，搆不到就結束回合。' : '';
+    if (base && u.leader && !m && !a && n < 16) return `${CLASSES[u.k].name}是主將，他一倒，全軍攻防減半。別讓他衝太前面！`;
+    if (base && !a && !foe && c1(u) && E.alive(S, 1).some((v) => Math.abs(v.x - u.x) === 1 && Math.abs(v.y - u.y) === 1)) return '斜的打不到！要站到敵人的上下左右。';
+    if (base && n < 4) return !m && !a ? '先按「移動」靠近敵人。' : !a ? (foe ? '搆得到敵人，按「攻擊」！' : c1(u) ? '近身只能打上下左右。搆不到就結束回合。' : '搆不到敵人，就結束回合。') : '';
     if (a || n > 30) return '';
     if (new_('box') && !m && E.reach(S, u).some((p) => p.cost && E.tile(S, p.x, p.y).box)) return '旁邊有便當！走上去就能吃，也能拿去引誘敵人。';
     if (new_('grab') && near.some((p) => E.unitAt(S, p.x, p.y))) return '張飛可以抓人來丟！按「搬」試試看。';
     if (new_('taunt') && !foe && E.tauntTiles(S, u).length) return '打不到沒關係，按「罵」把他氣過來！';
     if (new_('stack') && E.stackTiles(S, u).length) return '兄弟就在旁邊，按「疊」合體打呂布！';
     if (new_('stack') && u.side === 0 && CLASSES[u.k].stack && !E.tower(u) && !m) return '走到兄弟旁邊就能疊羅漢，再一起打呂布。';
-    if (new_('charm') && CLASSES[u.k].skill.charm) return u.ki >= E.COST ? '氣夠了！對董卓或呂布放絕招，讓他們打起來。' : '先躲遠一點，攢滿兩點氣就能離間。';
+    if (new_('charm') && CLASSES[u.k].skill.charm) return u.ki < E.COST ? '先躲遠一點，存到兩點氣就能離間。' : noSkill() ? '氣夠了！走近董卓或呂布，就能離間。' : '氣夠了！對董卓或呂布放絕招，讓他們打起來。';
     if (new_('bluff') && E.bluffTiles(S, u).length) return '敵人靠近了，按「騙」把他支開！';
     if (new_('bluff') && u.leader) return '城門插著綠旗，騎馬快衝！';
     if (new_('peace') && E.canShoot(S, u)) return '路線清空了，快按「射戟」！';
@@ -237,7 +247,7 @@
     if (new_('flood') && E.gateTiles(S, u).length) return '旁邊就是水閘，按「開閘」放水！';
     if (new_('flood') && !S.flood) return '找到水閘放水，敵人會一個個跳槽。';
     if (new_('lift') && near.length) return '旁邊有東西可以搬！按「搬」試試看。';
-    if (base && u.ki >= E.COST) return '氣滿兩點，可以放絕招了！'; return '';
+    if (base && u.ki >= E.COST && !noSkill()) return '絕招要用兩點氣，現在可以放了！'; return '';
   }
   // 對自己用的特別行動：[圖示同名]
   const SELF = {
@@ -279,10 +289,10 @@
       if (target) {
         const k = c.skill, vs = mode === 'attack' ? [E.unitAt(S, target.x, target.y)] : E.skillVictims(S, u, target.x, target.y); m.area = mode === 'attack' ? [target] : E.skillArea(S, u, target.x, target.y);
         const wreck = mode === 'skill' ? [...new Set(E.skillBreaks(S, u, target.x, target.y).map((p) => { const t = E.tile(S, p.x, p.y), T = TERRAIN[t.k]; return `<div>${T.name} → <strong>${T.sturdy !== undefined && !t.worn ? '打壞，再一次就倒' : '打爛！'}</strong></div>`; }))] : [];
-        const rows = vs.map((v) => { if (S.peace && v.side !== u.side) return `<div>${v.name} <strong>推開${mode === 'skill' && k.push > 1 ? '兩格' : '一格'}</strong></div>`; if (mode === 'skill' && k.charm) { const o = E.rivalOf(S, v); return `<div>${v.name} <strong>${o ? `吃醋，改打${o.name}` : '只會害羞，晚點行動'}</strong></div>`; } if (mode === 'skill' && k.heal) return `<div>${v.name} <strong>恢復 ${Math.min(Math.round(k.heal * (G.quiz ? E.forceOf(S, u.side, true) : 1)), v.max - v.hp)}</strong></div>`; if (mode === 'skill' && k.haste) return `<div>${v.name} <strong>接著行動</strong></div>`; const p = E.predict(S, u, v, mode === 'attack' ? 1 : k.power, mode === 'skill' && k.shape === 'area'), n = mode === 'skill' ? k.hits || 1 : 1, dmg = edge(p.dmg, v), left = Math.max(0, v.hp - dmg * n);
-          return mode === 'attack' ? `<div class="fc">傷害 ${dmg}　${G.quiz ? '答對必中' : `命中 ${p.hit}%`}</div><div>${v.name}：${v.hp} → <strong>${left || '打飛！'}</strong></div><small>${['正面', '側面，傷害加成', '背後，傷害大增'][p.side]}${p.dh ? `・${p.dh > 0 ? '居高臨下' : '仰攻不利'}` : ''}${CLASSES[v.k].aloof && !E.tower(u) && S.units.some((o) => o.side === u.side && CLASSES[o.k].stack) ? '・沒疊羅漢，傷害減半' : ''}</small>` : `<div>${v.name}：${v.hp} → <strong>${left || '打飛！'}</strong></div>`; }).join('');
+        const rows = vs.map((v) => { if (S.peace && v.side !== u.side) return `<div>${v.name} <strong>推開${mode === 'skill' && k.push > 1 ? '兩格' : '一格'}</strong></div>`; if (mode === 'skill' && k.charm) { const o = E.rivalOf(S, v); return `<div>${v.name} <strong>${o ? `吃醋，改打${o.name}` : '只會害羞，晚點行動'}</strong></div>`; } if (mode === 'skill' && k.heal) return `<div>${v.name} ${((f) => `<strong>恢復 ${f(true)}</strong>${G.quiz && f(true) !== f(false) ? `<span class="wrong">（答錯 ${f(false)}）</span>` : ''}`)((r) => Math.min(Math.round(k.heal * (G.quiz ? E.forceOf(S, u.side, r) : 1)), v.max - v.hp))}</div>`; if (mode === 'skill' && k.haste) return `<div>${v.name} <strong>接著行動</strong></div>`; const p = E.predict(S, u, v, mode === 'attack' ? 1 : k.power, mode === 'skill' && k.shape === 'area'), n = mode === 'skill' ? k.hits || 1 : 1, dmg = edge(p.dmg, v), bad = edge(p.dmg, v, false), text = line(v, Math.max(0, v.hp - dmg * n), Math.max(0, v.hp - bad * n));
+          return mode === 'attack' ? `<div class="fc">${G.quiz ? `傷害 ${dmg}<span class="wrong">（答錯 ${bad}）</span>` : `傷害 ${dmg}　命中 ${p.hit}%`}</div><div>${text}</div><small>${['正面', '側面，傷害加成', '背後，傷害大增'][p.side]}${p.dh ? `・${p.dh > 0 ? '居高臨下' : '仰攻不利'}` : ''}${G.quiz && p.hit < 100 ? `・答對必中，答錯命中 ${p.hit}%` : ''}${CLASSES[v.k].aloof && !E.tower(u) && S.units.some((o) => o.side === u.side && CLASSES[o.k].stack) ? '・沒疊羅漢，傷害減半' : ''}</small>` : `<div>${text}</div>`; }).join('');
         const show = mode === 'skill' && k.push && !S.peace ? domino(target) : rows;
-        html = `<div class="box">${mode === 'skill' ? `<h3>${k.name}</h3>` : ''}${show || (wreck.length ? '' : '<div>範圍內還沒有敵人。</div>')}${wreck.join('')}${mode === 'skill' && k.charge ? '<small>需要準備，敵人可能會走開。</small>' : ''}${stake()}</div><button class="go" data-c="ok">${ic(mode === 'attack' ? 'attack' : 'sk-' + u.k)}<span>${mode === 'attack' ? (S.peace ? '推！' : '攻擊！') : '放絕招！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
+        html = `<div class="box">${mode === 'skill' ? `<h3>${k.name}</h3>` : ''}${show || (wreck.length ? '' : '<div>範圍內還沒有敵人。</div>')}${wreck.join('')}${mode === 'skill' && k.charge ? '<small>需要準備，敵人可能會走開。</small>' : ''}${stake(vs.some((v) => v))}</div><button class="go" data-c="ok">${ic(mode === 'attack' ? 'attack' : 'sk-' + u.k)}<span>${mode === 'attack' ? (S.peace ? '推！' : '攻擊！') : '放絕招！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
       } else html = back(mode === 'skill' ? `<strong>${c.skill.name}</strong><small>${c.skill.text}</small>` : '選一個敵人');
     } else if (mode === 'taunt') {
       m.range = E.tauntTiles(S, u);
@@ -318,16 +328,16 @@
         const eater = !v && u.carry === 'box' && E.unitAt(S, target.x, target.y), fans = !v && u.carry === 'box' && !eater ? AI.lured(S, target) : [];
         const extra = !v && u.carry === 'box' ? (eater ? `<div>${eater.name}吃掉它，<strong>體力 +${Math.min(BOX.heal, eater.max - eater.hp)}</strong></div>` : fans.length ? `<div>會引來：<strong>${fans.map((f) => f.name).join('、')}</strong></div>` : '<div>附近沒有嘴饞的黃巾小兵。</div>') : !v && LIFT[u.carry].push && !S.peace ? domino(target) : '';
         if (S.peace) P.hits.length = 0;
-        html = `<div class="box"><h3>${v ? '丟出' + v.name : '扔' + held(u)}</h3>${extra || P.hits.map((h) => `<div${h.v.side === u.side ? ' class="own"' : ''}>${h.v.side === u.side ? '自己人 ' : ''}${h.v.name}：${h.v.hp} → <strong>${Math.max(0, h.v.hp - edge(h.dmg, h.v)) || '打飛！'}</strong>${!v && LIFT[u.carry].blind && h.v.hp > edge(h.dmg, h.v) ? (E.canBlind(h.v) ? '，少一回合' : '（這次蓋不住）') : ''}</div>`).join('') || `<div>${v ? '平安落地，不會受傷。' : '砸不到人，東西會放在那裡。'}</div>`}${!v && c.clumsy && u.carry !== 'box' ? '<small>他看不太清楚，可能會手滑。</small>' : ''}${graded({ type: mode, ...target, v: grab }) ? stake() : ''}</div><button class="go" data-c="ok">${ic(v ? 'grab' : 'throw')}<span>${v ? '丟出去！' : '扔！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
+        html = `<div class="box"><h3>${v ? '丟出' + v.name : '扔' + held(u)}</h3>${extra || P.hits.map((h) => `<div${h.v.side === u.side ? ' class="own"' : ''}>${h.v.side === u.side ? '自己人 ' : ''}${line(h.v, Math.max(0, h.v.hp - edge(h.dmg, h.v)), Math.max(0, h.v.hp - edge(h.dmg, h.v, false)))}${!v && LIFT[u.carry].blind && h.v.hp > edge(h.dmg, h.v) ? (E.canBlind(h.v) ? '，少一回合' : '（這次蓋不住）') : ''}</div>`).join('') || `<div>${v ? '平安落地，不會受傷。' : '砸不到人，東西會放在那裡。'}</div>`}${!v && c.clumsy && u.carry !== 'box' ? '<small>他看不太清楚，可能會手滑。</small>' : ''}${graded({ type: mode, ...target, v: grab }) ? stake(P.hits.length > 0) : ''}</div><button class="go" data-c="ok">${ic(v ? 'grab' : 'throw')}<span>${v ? '丟出去！' : '扔！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
       } else html = back(v ? `<strong>要把${v.name}丟去哪裡？</strong><small>${TOSS.text}</small>` : `<strong>${held(u)}要砸哪裡？</strong><small>${u.hot ? '燙手！砸下去會燒起來，還會蔓延。' : LIFT[u.carry].text}</small>`);
     } else if (mode === 'face') {
       html = `<div class="box"><strong>${u.name}要面向哪裡？</strong></div><div class="faces wide">${facesFor().map(([d, s]) => `<button data-f="${d}" aria-pressed="${u.face === d}" aria-label="面向${['右下', '左下', '左上', '右上'][s]}">${ic('arrow', 'a' + s)}</button>`).join('')}</div>${S.moved && S.acted ? '' : `<button data-c="back" class="wide">${ic('undo')}<span>返回</span></button>`}`;
     } else {
       const lifts = S.acted ? [] : E.liftTiles(S, u), can = E.attackTiles(S, u).some((p) => { const v = E.unitAt(S, p.x, p.y); return v && v.side !== u.side; });
-      const b = (cmd, icon, label, off, note = '', cls = '') => `<button data-c="${cmd}" class="act ${cls}" ${off ? 'disabled' : ''}>${ic(icon)}<span>${label}</span><small>${note}</small></button>`, low = u.ki < E.COST;
+      const b = (cmd, icon, label, off, note = '', cls = '') => `<button data-c="${cmd}" class="act ${cls}" ${off ? 'disabled' : ''}>${ic(icon)}<span>${label}</span><small>${note}</small></button>`, why = noSkill(); // 放不了的絕招變灰，按了只看說明
       html = (S.moved && !S.acted && S.prev ? b('undo', 'undo', '收回移動') : b('move', 'move', '移動', S.moved, S.moved ? '走過了' : ''))
         + (u.carry ? b('throw', 'throw', '扔', S.acted, S.acted ? '下次再扔' : held(u), S.acted ? '' : 'ready') : (stage().debate || c.boat ? '' : b('attack', S.peace ? 'sk-soldier' : 'attack', S.peace ? '推' : '攻擊', S.acted || !can, S.acted ? '行動過了' : can ? '' : '搆不到'))
-        + (stage().debate && !c.skill.heal ? '' : b('skill', 'sk-' + u.k, c.skill.name, S.acted || low, S.acted ? '' : low ? `差 ${E.COST - u.ki} 點氣` : '絕招！', !low && !S.acted ? 'ready' : '')))
+        + (stage().debate && !c.skill.heal ? '' : b('skill', 'sk-' + u.k, c.skill.name, S.acted, S.acted ? '' : why || '絕招！', !why && !S.acted ? 'ready' : '').replace('<button', why && !S.acted ? '<button aria-disabled="true"' : '<button')))
         + (lifts.length ? b('lift', lifts.every((p) => E.unitAt(S, p.x, p.y)) ? 'grab' : 'lift', '搬', false, [...new Set(lifts.map((p) => (E.unitAt(S, p.x, p.y) ? '人' : thing(p).name)))].slice(0, 2).join('、')) : '')
         + (!stage().debate && !stage().river && E.tauntTiles(S, u).length && !S.acted ? b('taunt', 'taunt', '罵', false, '罵陣') : '')
         + (E.stackTiles(S, u).length && !S.acted ? b('stack', 'stack', '疊', false, '疊羅漢', 'ready') : '') + (E.tower(u) ? b('unstack', 'topple', '散', false, '下來') : '')
@@ -340,26 +350,26 @@
         + b('face', 'end', '結束回合');
       if (S.peace && E.shotLine(S)) { const L = E.shotLine(S); m.range = L.path.filter((p) => !L.bad.includes(p)); m.area = L.bad; }
     }
-    box.innerHTML = `<div class="who ${u.side ? 'foe' : ''}">${pic(u)}<div><strong>${u.name}的回合<small class="joke">${E.broken(S, u.side) ? '大亂！攻防減半' : `「${c.title}」`}</small></strong>${vital(u)}</div></div>` + html; const acts = box.querySelectorAll('.act').length; box.classList.toggle('five', acts === 5); box.classList.toggle('six', acts === 6); box.classList.toggle('many', acts > 6); box.style.setProperty('--n', acts); F.setMarks(m); const t = tutorial(); if (t) { clearTimeout(tipTimer); $('#tip').textContent = t; $('#tip').hidden = false; } else $('#tip').hidden = true;
+    box.innerHTML = `<div class="who ${u.side ? 'foe' : ''}">${pic(u)}<div><strong>${u.name}的回合<small class="joke">${E.broken(S, u.side) ? '大亂！攻防減半' : `「${c.title}」`}</small></strong>${vital(u)}</div></div>` + html; const acts = box.querySelectorAll('.act').length; box.classList.toggle('five', acts === 5); box.classList.toggle('six', acts === 6); box.classList.toggle('many', acts > 6); box.style.setProperty('--n', acts); F.setMarks(m); const t = tutorial(); if (t) { clearTimeout(tipTimer); $('#tip').textContent = t; $('#tip').className = 'hint'; $('#tip').hidden = false; } else $('#tip').hidden = true;
     box.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => command(b.dataset.c); });
     box.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => jeer(+b.dataset.t); });
     box.querySelectorAll('[data-f]').forEach((b) => { b.onclick = async () => { if (await act({ type: 'end', face: +b.dataset.f })) next(); }; });
   }
   // 會撞退的招式先預演一次，把骨牌、跌落、落水都列出來
   function domino(p) {
-    const S = G.S, u = me(), r = E.rehearse(S, { type: mode, ...p, right: graded({ type: mode, ...p }) || undefined });
-    return r.list.map((h) => `<div${h.v.side === u.side ? ' class="own"' : ''}>${h.v.side === u.side ? '自己人 ' : ''}${h.v.name}：${h.v.hp} → <strong>${h.hp || '打飛！'}</strong>${h.hp && h.soaked ? '，落湯雞' : ''}</div>`).join('') + (r.chain > 1 ? `<small>骨牌！連撞 ${r.chain} 人</small>` : '');
+    const S = G.S, u = me(), g = graded({ type: mode, ...p }), r = E.rehearse(S, { type: mode, ...p, right: g || undefined }), bad = g ? E.rehearse(S, { type: mode, ...p, right: false }).list : [], miss = (v) => (g ? (bad.find((o) => o.v === v) || { hp: v.hp }).hp : undefined);
+    return r.list.map((h) => `<div${h.v.side === u.side ? ' class="own"' : ''}>${h.v.side === u.side ? '自己人 ' : ''}${line(h.v, h.hp, miss(h.v))}${h.hp && h.soaked ? '，落湯雞' : ''}</div>`).join('') + (r.chain > 1 ? `<small>骨牌！連撞 ${r.chain} 人</small>` : '');
   }
   async function jeer(pick, right) { if (busy || (!target && mode !== 'beg' && mode !== 'talk')) return; if (await act({ type: ['bluff', 'beg', 'talk', 'debate'].includes(mode) ? mode : 'taunt', ...target, pick, right })) after(); }
   async function command(c) {
-    if (busy) return; const u = me();
+    if (busy) return; const u = me(), why = c === 'skill' && noSkill(), k = CLASSES[u.k].skill; if (why) return tip(`${k.name}：${k.text}（${why}）`, 4500);
     if (c === 'back') { if (SELF[mode] || mode === 'beg' || mode === 'talk') mode = target = null; else if (target) target = null; else mode = mode === 'toss' ? 'lift' : null; return render(); }
     if (c === 'undo') { await act({ type: 'undo' }); return render(); }
     if (c === 'ok') return fire(); if (c === 'unstack') { await act({ type: 'unstack' }); return render(); }
     mode = c; target = null; if (c === 'lift') { const l = E.liftTiles(G.S, u); if (l.length === 1) return pickLift(l[0]); }
     if (c === 'shoot') target = E.shotLine(G.S).to; if (PICK[c]) { const l = E[PICK[c][0]](G.S, u); if (l.length === 1) target = l[0]; }
     if (c === 'taunt') { const l = E.tauntTiles(G.S, u); if (l.length === 1) { target = l[0]; shown = E.unitAt(G.S, l[0].x, l[0].y).id; } }
-    if (c === 'skill' && CLASSES[u.k].skill.shape === 'self') { if (E.skillVictims(G.S, u, u.x, u.y).length) target = { x: u.x, y: u.y }; else { mode = null; render(); return tip('附近沒有對象。'); } }
+    if (c === 'skill' && CLASSES[u.k].skill.shape === 'self') target = { x: u.x, y: u.y };
     render();
   }
   function pickLift(p) { const v = E.unitAt(G.S, p.x, p.y); if (v) { mode = 'toss'; grab = v.id; target = null; } else target = p; render(); }
@@ -376,7 +386,7 @@
     if (mode === 'beg') {
       const t = run, l = E.bluffLines(G.S, me(), me()); busy = true; const ok = await quiz({ head: '答對，馬兒就會心動！', ok: '答對了，馬兒眼睛亮了！', no: '答錯了，馬翻了一個白眼。', go: '開口' }); if (t !== run) return; busy = false; return jeer(l.findIndex((o) => o.ok === ok), ok);
     }
-    const a = { type: mode, ...target, ...(mode === 'toss' ? { v: grab } : {}) }, token = run; if (mode === 'skill' && !E.skillVictims(G.S, me(), a.x, a.y).length && !E.skillBreaks(G.S, me(), a.x, a.y).length && !CLASSES[me().k].skill.charge) return tip('範圍內沒有對象。');
+    const a = { type: mode, ...target, ...(mode === 'toss' ? { v: grab } : {}) }, token = run; if (mode === 'skill' && !CLASSES[me().k].skill.charge && !helps(a)) return tip('範圍內沒有對象。');
     if (graded(a)) { busy = true; const K = SELF[mode]; a.right = await quiz(K || mode === 'torch' ? { head: '答對，效果全開！', ok: '答對了，效果全開！', no: K ? `${K.no}。` : '答錯了，火不一定點得起來。', go: '出手！' } : {}); if (token !== run) return; busy = false; }
     if (await act(a)) after();
   }
@@ -386,7 +396,7 @@
     const u = me(), hit = (l) => l.some((q) => q.x === p.x && q.y === p.y);
     if (mode === 'move') { if (hit(E.reach(S, u).filter((q) => q.cost))) { if (await act({ type: 'move', x: p.x, y: p.y })) after(); } else tip('走不到那裡。'); return; }
     if (mode === 'attack') { if (v && v.side !== u.side && hit(E.attackTiles(S, u))) { if (target && target.x === p.x && target.y === p.y) return fire(); target = p; shown = v.id; render(); } else tip('那裡沒有可以打的敵人。'); return; }
-    if (mode === 'skill') { if (CLASSES[u.k].skill.shape === 'self') return; if (hit(E.skillTiles(S, u))) { if (target && target.x === p.x && target.y === p.y) return fire(); target = p; render(); } else tip('放不到那裡。'); return; }
+    if (mode === 'skill') { if (CLASSES[u.k].skill.shape === 'self') return; if (hit(E.skillTiles(S, u))) { if (CLASSES[u.k].skill.heal && !helps(p)) return tip(v && v.side === u.side ? '他的體力是滿的。' : '那裡沒有自己人。'); if (target && target.x === p.x && target.y === p.y) return fire(); target = p; render(); } else tip('放不到那裡。'); return; }
     if (mode === 'taunt') { if (hit(E.tauntTiles(S, u))) { target = p; shown = v.id; render(); } else tip(v && v.heard ? '他聽膩了，罵不動。' : '那裡沒有罵得到的敵人。'); return; }
     if (PICK[mode]) { if (hit(E[PICK[mode][0]](S, u))) { if (mode !== 'bluff' && !(mode === 'debate' && !u.side) && target && target.x === p.x && target.y === p.y) return fire(); target = p; render(); } else tip(PICK[mode][3]); return; }
     if (mode === 'shoot' || mode === 'beg' || mode === 'talk') return; if (SELF[mode]) { if (p.x === u.x && p.y === u.y) fire(); return; }
@@ -400,5 +410,5 @@
   $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
-  F.init($('#field'), onTile, onHover, panic, { meter: () => goal() }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
+  F.init($('#field'), onTile, onHover, panic, { meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
 })();

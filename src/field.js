@@ -5,6 +5,7 @@
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const img = {}; let cv, ctx, onTile, onHover, onPanic, hooks = {}, flash = 0; // flash 打雷的白光
   let S = null, V = [], tiles = [], rot = 0, zoom = 1, panX = 0, panY = 0, fit = 1, marks = {}, active = null, night = false, hover = null;
+  let auto = true, toX = 0, toY = 0, inset = 0; // auto 玩家還沒自己縮放；toX／toY 鏡頭要移去哪；inset 窄螢幕上方留給資訊卡
   const PROP_W = [74, 62, 66, 72, 92, 64, 78, 78, 50, 84, 118, 104, 92, 70, 94, 84, 78, 104, 104, 100, 112, 74, 70, 66, 104, 124, 128, 78, 96, 66, 56, 84, 46, 50, 104, 92, 66, 78, 96, 104, 84, 92, 88, 58, 58, 74, 90, 74];
   const BIG = { chengyuanzhi: 1.18, dongzhuo: 1.2, dianwei: 1.14, lvbu: 1.3, sao: 1.25, dilu: 1.25, zhanghe: 1.08, kongming: 1.12, zhaoyun: 1.1, jiling: 1.1, goose: 0.86, xiahou: 1.08, kmboat: 1.5, lsboat: 1.5, strawboat: 1.45, xuchu: 1.15, zhangzhao: 1.15, guotai: 1.12, machao: 1.08, huangzhong: 1.08, caobare: 1.05, pangde: 1.12, sunquan: 1.12, guanold: 1.2, xiahouyuan: 1.06, liuold: 1.08, yanyan: 1.08, elephant: 1.45, menghuo: 1.15, stonie: 1.1, hande: 1.12, zhaoold: 1.1, sima: 1.08, woodox: 1.12 };
   const stg = () => KC.data.STAGES.find((s) => s.id === S.stage); // 個子大，或頭上的裝飾讓身體看起來變小
@@ -32,9 +33,17 @@
   function resize() {
     const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); if (!r.width || !S) return;
     cv.width = r.width * d; cv.height = r.height * d; const n = S.w + S.h;
-    fit = Math.min(cv.width / ((n * W) / 2 + 40), cv.height / ((n * H) / 2 + 190));
+    inset = r.width <= 760 ? 74 * d : 0;
+    const wide = cv.width / ((n * W) / 2 + 40), tall = (cv.height - inset) / ((n * H) / 2 + 190); fit = Math.min(wide, tall);
+    // 直式螢幕：把棋盤放大到手指好點，看不到的地方用拖曳
+    if (auto) zoom = tall > wide ? Math.min(Math.max(1, Math.min(1.7, (84 * d) / (W * fit))), Math.max(tall / wide, inset ? 1.35 : 1)) : 1;
+    const u = active !== null && V[active]; if (u) focus(u); [panX, panY] = u ? [toX, toY] : bound(panX, panY); toX = panX; toY = panY;
   }
-  function camera() { const n = S.w + S.h, s = fit * zoom, [a, b] = size(); return { s, x: cv.width / 2 + panX - (((a - b) * W) / 4) * s, y: cv.height / 2 + panY - ((n * H) / 4 - 50) * s }; }
+  function camera() { const n = S.w + S.h, s = fit * zoom, [a, b] = size(); return { s, x: cv.width / 2 + panX - (((a - b) * W) / 4) * s, y: (cv.height + inset) / 2 + panY - ((n * H) / 4 - 50) * s }; }
+  function bound(x, y, slack = 0) { // 鏡頭不要移到棋盤外面
+    const n = S.w + S.h, s = fit * zoom, mx = Math.max(0, (((n * W) / 2 + 40) * s - cv.width) / 2) + slack, my = Math.max(0, (((n * H) / 2 + 190) * s - cv.height + inset) / 2) + slack;
+    return [Math.max(-mx, Math.min(mx, x)), Math.max(-my, Math.min(my, y))];
+  }
   function diamond(p, k = 0) { ctx.beginPath(); ctx.moveTo(p.x, p.y + k * H); ctx.lineTo(p.x + W * (0.5 - k), p.y + H / 2); ctx.lineTo(p.x, p.y + H * (1 - k)); ctx.lineTo(p.x - W * (0.5 - k), p.y + H / 2); ctx.closePath(); }
   function top(im, p, u, v) { // 每張材質鋪 2×2 格
     const s = (im.naturalWidth || 2) / 2; ctx.save(); ctx.transform(W / 2 / s, H / 2 / s, -W / 2 / s, H / 2 / s, p.x, p.y); ctx.drawImage(im, u * s, v * s, s, s, 0, 0, s + 0.8, s + 0.8); ctx.restore();
@@ -178,7 +187,7 @@
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i], k = (now - f.t0) / f.dur; if (k >= 1) fx.splice(i, 1); else if (k >= 0) { ctx.save(); f.draw(k); ctx.restore(); } }
   }
   let last = 0;
-  function loop(now) { if (S && !cv.parentElement.hidden && now - last > 24) { last = now; draw(now); } requestAnimationFrame(loop); }
+  function loop(now) { if (S && !cv.parentElement.hidden && now - last > 24) { last = now; const k = calm ? 1 : 0.16; panX += (toX - panX) * k; panY += (toY - panY) * k; draw(now); } requestAnimationFrame(loop); }
 
   const pos = (x, y) => { const p = at(x, y, hAt(x, y)); return { x: p.x, y: p.y + H / 2 }; };
   const add = (dur, drawFn, delay = 0) => fx.push({ t0: performance.now() + delay, dur, draw: drawFn });
@@ -226,7 +235,7 @@
     }
     if (face !== undefined) u.face = face;
   }
-  async function shake() { const x = panX, y = panY; await tween(180, (k) => { panY = y + Math.sin(k * 22) * 10 * (1 - k); }); panX = x; panY = y; }
+  async function shake() { await tween(180, (k) => { panY = toY + Math.sin(k * 22) * 10 * (1 - k); }); }
   const lines = (u, kind) => { const quiet = stg().solemn && SOLEMN[kind], own = ['guanold', 'guanping', 'lvmeng', 'kongold'].includes(u.k); const l = quiet && !own ? (u.side && SOLEMN.foe[kind]) || quiet : CLASSES[u.k].say[kind]; return l[Math.floor(Math.random() * l.length)]; };
   // 逐一播放引擎事件；V 是畫面上的單位狀態，與規則狀態分開
   async function play(events) {
@@ -234,8 +243,8 @@
     // 同一招的多個命中只喊一次
     const troop = V; // 播到一半換關就停，免得舊台詞跑到新關卡
     for (const e of events) {
-      if (V !== troop) return; const u = e.u !== undefined ? V[e.u] : null;
-      if (e.t === 'move') await path(u, e.path, e.face);
+      if (V !== troop) return; const u = e.u !== undefined ? V[e.u] : null; if (u && !u.gone) reveal(u);
+      if (e.t === 'move') { await path(u, e.path, e.face); focus(u); }
       else if (e.t === 'undo') { Object.assign(u, { x: e.x, y: e.y, z: hAt(e.x, e.y), face: e.face }); }
       else if (e.t === 'face') u.face = e.face;
       else if (e.t === 'lift') {
@@ -285,17 +294,17 @@
       else if (e.t === 'skill') { u.pose = 1; floatText(u, CLASSES[u.k].skill.name + (e.boost ? '・加倍奉還！' : '！'), '#ffc53d', 34, 0, 64); await wait(350); e.area.forEach((p) => burst(e.fx, p.x, p.y, e.fx === 3 ? 150 : 104, 600)); await wait(260); group = true; }
       else if (e.t === 'smash') { e.tiles.forEach((p) => { tiles[p.y][p.x].k = p.k; tiles[p.y][p.x].worn = !!p.worn; if (p.was === 'r') burst(0, p.x, p.y, 120, 620, 'fxt'); else burst(0, p.x, p.y, p.worn ? 84 : 130, 620, 'smash'); }); floatText(e.tiles[0], e.tiles.every((p) => p.worn) ? '嘎吱⋯⋯' : '嘩啦！', '#ffc53d', 32); if (!calm) await shake(); await wait(160); }
       else if (e.t === 'hit') {
-        u.hp = e.hp; u.pose = 2; burst(1, u.x, u.y, 84, 300); floatText(u, '-' + e.dmg, '#fff', 32); if (e.why) floatText(u, e.why, '#ffc53d', 20, 120); if (e.broke) floatText(u, '絕招被打斷！', '#ff8a70', 24, 260);
+        u.hp = e.hp; hpNow(u); u.pose = 2; burst(1, u.x, u.y, 84, 300); floatText(u, '-' + e.dmg, '#fff', 32); if (e.why) floatText(u, e.why, '#ffc53d', 20, 120); if (e.broke) floatText(u, '絕招被打斷！', '#ff8a70', 24, 260);
         await tween(200, (k) => { u.ox = Math.sin(k * 25) * 7 * (1 - k); }); u.ox = 0;
         if (e.ko && stg().solemn) { u.carry = ''; u.hay = false; say(e.u, lines(u, 'ko')); await wait(900); await tween(900, (k) => { u.fade = k; u.spin = k * 0.5; }); u.gone = true; }
         else if (e.ko) { u.carry = ''; u.hay = false; say(e.u, lines(u, 'ko')); await wait(750); const s = pos(u.x, u.y).x > 0 ? 1 : -1; await tween(620, (k) => { u.lift = k * k * 620; u.ox = s * k * 330; u.spin = s * k * 14; u.scale = 1 - k * 0.8; }); u.gone = true; const p = pos(u.x, u.y), sx = p.x + s * 330, sy = p.y - 620; add(420, (k) => label('✦', sx, Math.max(sy, -90), 46 * Math.sin(k * Math.PI) + 1, '#fff')); }
         else { if (!group && Math.random() < 0.35) say(e.u, lines(u, 'hit')); await wait(group ? 90 : 260); }
       } else if (e.t === 'miss') { floatText(u, e.text || '沒打中', '#cfe9ff', 26); await tween(260, (k) => { u.ox = Math.sin(k * Math.PI) * 26; }); u.ox = 0; await wait(250); }
-      else if (e.t === 'heal') { u.hp = e.hp; floatText(u, '+' + e.amt, '#8cf07a', 32); await wait(220); }
+      else if (e.t === 'heal') { u.hp = e.hp; hpNow(u); floatText(u, '+' + e.amt, '#8cf07a', 32); await wait(220); }
       else if (e.t === 'haste') { floatText(u, e.slow ? '慢半拍⋯⋯提早一點' : '馬上行動！', '#ffc53d', 28); await wait(400); }
       else if (e.t === 'push') { u.pose = 2; await path(u, e.path, undefined, true); }
       else if (e.t === 'drop') { loose = null; tiles[e.y][e.x].box = true; await wait(200); }
-      else if (e.t === 'eat') { tiles[Math.round(u.y)][Math.round(u.x)].box = false; u.hp = e.hp; popIcon(u, 'bento0', 1200, 58); say(e.u, any(EAT_SAY)); floatText(u, e.amt ? '+' + e.amt : '好飽', '#8cf07a', 32, 250); await tween(900, (k) => { u.scale = 1 + Math.abs(Math.sin(k * 16)) * 0.1; }); u.scale = 1; await wait(250); }
+      else if (e.t === 'eat') { tiles[Math.round(u.y)][Math.round(u.x)].box = false; u.hp = e.hp; hpNow(u); popIcon(u, 'bento0', 1200, 58); say(e.u, any(EAT_SAY)); floatText(u, e.amt ? '+' + e.amt : '好飽', '#8cf07a', 32, 250); await tween(900, (k) => { u.scale = 1 + Math.abs(Math.sin(k * 16)) * 0.1; }); u.scale = 1; await wait(250); }
       else if (e.t === 'crave') { say(e.u, any(CRAVE_SAY)); popIcon(u, 'bento0', 1300, 58); await tween(650, (k) => { u.lift = Math.abs(Math.sin(k * 12)) * 20; }); u.lift = 0; }
       else if (e.t === 'slip') { floatText(u, '手滑了！', '#ff8a70', 32, 200, 40); await tween(500, (k) => { u.ox = Math.sin(k * 22) * 13; }); u.ox = 0; }
       else if (e.t === 'crash') { const v = V[e.v]; burst(1, v.x, v.y, 96, 320); v.pose = 2; floatText(v, e.n > 2 ? `${e.n} 連撞！` : '碰！', '#ffc53d', 24 + Math.min(4, e.n) * 4, 0, 40); if (!calm) await shake(); }
@@ -389,7 +398,7 @@
       else if (e.t === 'fury') { u.fury = e.on; say(e.u, '老夫來也——！'); floatText(u, e.on ? '下一擊威力加五成！' : '馬上行動！', '#ffc53d', 32, 0, 30); await tween(700, (k) => { u.lift = Math.abs(Math.sin(k * 9)) * 22; }); u.lift = 0; }
       else if (e.t === 'rain') { const q = { x: S.w / 2, y: 2 }; floatText(q, '嘩啦啦⋯⋯水位上升', '#cfe9ff', 32); if (hooks.meter) hooks.meter(); await wait(700); }
       else if (e.t === 'dam') { u.face = e.face; u.pose = 1; popIcon(u, 'ui/dam', 1100, 62); say(e.u, any(['嘿咻！堆高一點！', '這包也放上去！'])); burst(1, e.x, e.y, 120, 460); await wait(700); }
-      else if (e.t === 'coffin') { await wait(300); floatText(u, '躺進棺材休息一下！', '#ffc53d', 30, 0, 40); popIcon(u, 'ui/coffin', 1700, 84); await tween(900, (k) => { u.spin = Math.sin(k * Math.PI / 2) * 1.5; }); await wait(500); say(e.u, '呼——睡飽了！'); await tween(400, (k) => { u.spin = 1.5 * (1 - k); }); u.spin = 0; u.hp = e.hp; floatText(u, '又爬起來了！', '#ff8a70', 30); await wait(600); }
+      else if (e.t === 'coffin') { await wait(300); floatText(u, '躺進棺材休息一下！', '#ffc53d', 30, 0, 40); popIcon(u, 'ui/coffin', 1700, 84); await tween(900, (k) => { u.spin = Math.sin(k * Math.PI / 2) * 1.5; }); await wait(500); say(e.u, '呼——睡飽了！'); await tween(400, (k) => { u.spin = 1.5 * (1 - k); }); u.spin = 0; u.hp = e.hp; hpNow(u); floatText(u, '又爬起來了！', '#ff8a70', 30); await wait(600); }
       else if (e.t === 'cover') { u.brace = true; u.pose = 1; say(e.u, any(['你們先走。', '關某在此，誰敢過去！', '看這裡！'])); popIcon(u, 'ui/cover', 1500, 72); await tween(900, (k) => { u.scale = 1 + Math.sin(k * Math.PI) * 0.18; }); u.scale = 1; await wait(250); }
       else if (e.t === 'splash') { u.pose = 1; say(e.u, any(SPLASH_SAY)); popIcon(u, 'ui/splash', 1200, 70); await wait(420); e.tiles.forEach((p, i) => { if (tiles[p.y][p.x].fire || i % 3 === 0) burst(5, p.x, p.y, 100, 600, 'fxt'); tiles[p.y][p.x].fire = 0; }); floatText(u, '火熄了！', '#cfe9ff', 34); await wait(650); }
       // ---- 第五卷 ----
@@ -398,7 +407,7 @@
       else if (e.t === 'pit') { u.face = e.face; u.pose = 1; say(e.u, any(PIT_SAY)); popIcon(u, 'ui/pit', 1100, 64); for (let i = 0; i < 3; i++) { burst(1, e.x, e.y, 90, 380, 'fxt'); await wait(190); } tiles[e.y][e.x].k = '4'; tiles[e.y][e.x].fire = 0; floatText({ x: e.x, y: e.y }, e.shallow ? '挖得有點淺' : '陷阱好了！', '#ffe27a', 28); await wait(350); }
       else if (e.t === 'fall') { say(e.u, any(FALL_SAY)); await wait(260); u.pose = 2; tiles[e.y][e.x].k = e.k; await tween(380, (k) => { u.lift = Math.sin(k * Math.PI) * 26 - k * 12; u.spin = Math.sin(k * 20) * 0.2; }); u.spin = 0; burst(1, e.x, e.y, 140, 560, 'fxt'); floatText(u, e.shallow ? '絆了一下！' : '掉進坑裡！', '#ffc53d', 34); if (!e.shallow) u.stuck = '拉我上去！'; if (!calm) await shake(); u.lift = 0; await wait(250); }
       else if (e.t === 'tied') { u.tied = true; u.mad = false; u.stuck = ''; u.pose = 2; popIcon(u, 'ui/untie', 1300, 78); floatText(u, '抓到了！', '#ffc53d', 40); if (!calm) await shake(); await wait(500); say(e.u, '你們人多！這樣不公平！'); await wait(900); }
-      else if (e.t === 'untie') { const v = V[e.v]; u.face = e.face; u.pose = 1; say(e.u, any(['大王，請回吧。', '下次再來喔。', '便當帶著，路上吃。'])); await wait(900); v.tied = false; v.pose = 0; v.hp = e.hp; popIcon(v, 'ui/untie', 900, 60); say(e.v, EXCUSE[Math.min(e.n, EXCUSE.length - 1)]); await wait(1200); }
+      else if (e.t === 'untie') { const v = V[e.v]; u.face = e.face; u.pose = 1; say(e.u, any(['大王，請回吧。', '下次再來喔。', '便當帶著，路上吃。'])); await wait(900); v.tied = false; v.pose = 0; v.hp = e.hp; hpNow(v); popIcon(v, 'ui/untie', 900, 60); say(e.v, EXCUSE[Math.min(e.n, EXCUSE.length - 1)]); await wait(1200); }
       else if (e.t === 'goback') { const s = pos(u.x, u.y).x > 0 ? 1 : -1; await tween(520, (k) => { u.ox = s * k * 420; u.lift = Math.abs(Math.sin(k * 16)) * 20; u.fade = k; }); Object.assign(u, { x: e.x, y: e.y, z: hAt(e.x, e.y), ox: 0, lift: 0 }); await tween(320, (k) => { u.fade = 1 - k; }); u.fade = 0; burst(1, e.x, e.y, 100, 380); floatText(u, '我又來了！', '#ff8a70', 28); await wait(450); }
       else if (e.t === 'dare') { u.face = e.face; u.pose = 1; say(e.u, any(DARE_SAY)); popIcon(u, 'ui/dare', 1200, 68); await tween(800, (k) => { u.scale = 1 + Math.sin(k * Math.PI) * 0.18; }); u.scale = 1; await wait(250); }
       else if (e.t === 'rush') { await path(u, e.path, undefined, true); u.face = e.face; burst(1, u.x, u.y, 90, 320); }
@@ -422,12 +431,14 @@
     return ({ id: u.id, guise: !!u.guise, k: u.k, side: u.side, x: u.x, y: u.y, z: S.tiles[u.y][u.x].h, face: u.face, hp: u.hp, max: u.max, leader: u.leader, boss: u.boss, skin: u.shed ? 'caobare' : '', robe: !!u.robe, hid: !!u.hid, hoarse: !!u.hoarse, load: (u.load || [0, 0]).slice(), turned: !!u.turned, carry: u.carry || '', hot: !!u.hot, hay: !!u.hay, mad: KC.engine.isMad(u), up: KC.engine.riding(u) ? u.up : null, held: S.units.some((o) => o.hold === u.id), cry: !!u.cry, fury: !!u.fury, brace: !!u.brace, tied: !!u.tied, locked: !!u.locked, stuck: u.trap ? '拉我上去！' : '', fade: 0, pose: 0, lift: 0, ox: 0, spin: 0, scale: 1, gone: u.hp <= 0 || !!u.safe });
   }
   async function setup(state, dark) {
-    S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; panX = panY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles));
+    S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; auto = true; panX = panY = toX = toY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles));
     V = S.units.map(view);
     await Promise.all([common(), load([...new Set([...V.map((u) => u.k), ...(KC.data.STAGES.find((s) => s.id === S.stage).waves || []).map((w) => w[1]), ...(V.some((u) => u.leader && u.k === 'caocao') ? ['caobare'] : []), ...(KC.data.STAGES.find((s) => s.id === S.stage).decoy ? ['dummy'] : [])])].flatMap((k) => [0, 1, 2, 3, 4, 5].map((i) => k + i).concat(CLASSES[k] && CLASSES[k].lift ? [0, 1, 2, 3].map((i) => 'lift-' + k + i) : [])))]); resize();
   }
   // 放大時把鏡頭帶到輪到的角色
-  function focus(u) { if (zoom <= 1) return; panX = panY = 0; const c = camera(), p = pos(u.x, u.y); panX = cv.width / 2 - (p.x * c.s + c.x); panY = cv.height / 2 - (p.y * c.s + c.y); }
+  function focus(u) { if (zoom <= 1) { toX = toY = 0; return; } const c = camera(), p = pos(u.x, u.y); [toX, toY] = bound(cv.width / 2 + panX - (p.x * c.s + c.x), (cv.height + inset) / 2 + panY - (p.y * c.s + c.y)); }
+  function reveal(u) { if (zoom <= 1) return; const c = camera(), p = pos(u.x, u.y), x = p.x * c.s + c.x + toX - panX, y = p.y * c.s + c.y + toY - panY, m = 34 * (inset ? inset / 74 : 1); if (x < m || x > cv.width - m || y < inset + m || y > cv.height - m) focus(u); } // 出事的人不在畫面裡，鏡頭跟過去
+  const hpNow = (v) => { if (hooks.hp) hooks.hp(v); };
   function pick(e) { // 由前往後找，前方的格子優先
     const r = cv.getBoundingClientRect(), d = cv.width / r.width, c = camera(), px = ((e.clientX - r.left) * d - c.x) / c.s, py = ((e.clientY - r.top) * d - c.y) / c.s; let hit = null, depth = -1;
     for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const p = at(x, y, tiles[y][x].h); if (Math.abs(px - p.x) / (W / 2) + Math.abs(py - p.y - H / 2) / (H / 2) <= 1 && p.d > depth) { hit = { x, y }; depth = p.d; } }
@@ -441,14 +452,14 @@
     cv = canvas; ctx = cv.getContext('2d'); onTile = tileCb; onHover = hoverCb; new ResizeObserver(resize).observe(cv); let down = null, dragged = false;
     cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, px: panX, py: panY }; dragged = false; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => {
-      if (!S) return; if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 9) dragged = true; if (dragged) { const d = Math.min(devicePixelRatio || 1, 2); panX = down.px + dx * d; panY = down.py + dy * d; } return; }
+      if (!S) return; if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 9) dragged = true; if (dragged) { const d = Math.min(devicePixelRatio || 1, 2); [panX, panY] = bound(down.px + dx * d, down.py + dy * d, cv.width * 0.2); toX = panX; toY = panY; } return; }
       const p = pick(e), key = p ? p.x + ',' + p.y : null; if (key !== hover) { hover = key; onHover(p); }
     });
     cv.addEventListener('pointerup', (e) => { const click = down && !dragged; down = null; if (click && S) { const p = pick(e); if (p) onTile(p); } });
     cv.addEventListener('pointercancel', () => { down = null; }); cv.addEventListener('pointerleave', () => { hover = null; if (S) onHover(null); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false }); requestAnimationFrame(loop);
   }
-  function setZoom(m) { const z = Math.max(0.8, Math.min(2.6, zoom * m)), r = z / zoom; zoom = z; panX *= r; panY *= r; if (zoom <= 1) panX = panY = 0; }
+  function setZoom(m) { const z = Math.max(0.8, Math.min(2.6, zoom * m)), r = z / zoom; zoom = z; auto = false; [toX, toY] = zoom <= 1 ? [0, 0] : bound(toX * r, toY * r); panX = toX; panY = toY; }
   const toSet = (l) => (l ? new Set(l.map((p) => p.x + ',' + p.y)) : null);
-  KC.field = { init, setup, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; panX = panY = 0; }, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
+  KC.field = { init, setup, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
 })();
