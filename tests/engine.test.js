@@ -428,3 +428,8 @@ test('每位角色搬便當、扔東西都有台詞，不會讓畫面卡住', ()
   const D = KC.data; for (const k of Object.keys(D.CLASSES)) for (const kind of ['atk', 'hit', 'skill', 'ko', 'lift', 'throw']) for (const solemn of [false, true]) for (const foe of [0, 1]) { const l = D.linesOf(k, kind, solemn, foe); assert(Array.isArray(l) && l.length && l.every((t) => typeof t === 'string' && t), `${k} ${kind}`); }
   assert.deepEqual(D.linesOf('guanping', 'lift', true, 0), D.SOLEMN.lift); assert.equal(D.linesOf('liubei', 'lift', false, 0), D.CLASSES.liubei.say.lift);
 });
+test('每一關都有配樂，用到的音樂與音效檔都在', () => {
+  const fs = require('node:fs'), path = require('node:path'), has = (f) => fs.existsSync(path.join(__dirname, '../assets', f + '.mp3')); require('../src/tracks.js'); require('../src/sound.js');
+  for (const k of ['title', 'talk', 'quiz', 'win', 'lose', 'chapter', ...KC.data.STAGES.map(KC.sound.trackOf)]) { const r = KC.tracks[k]; assert(r && has('music/' + k), k); assert(r.once || (r.from > 0 && r.to - r.from > 40), k); }
+  for (const k of KC.sound.names) assert(has('sfx/' + k), k); for (const s of KC.data.STAGES) if (s.solemn) assert.equal(KC.sound.trackOf(s), 'solemn');
+});

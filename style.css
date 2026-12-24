@@ -70,3 +70,8 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 @media(min-width:761px) and (max-width:960px){#tip{left:50%;top:128px}}
 @media(min-width:961px) and (max-width:1180px){#tip{left:calc(50% + 70px);max-width:calc(100% - 674px)}}
 @media(max-width:760px){#tip{top:128px}}
+/* 聲音 */
+.mute{position:relative}.muted .mute .ic{filter:grayscale(1);opacity:.6}.muted .mute:after{content:"";position:absolute;left:24px;bottom:4px;width:18px;height:18px;background:url(assets/ui/cancel.webp) center/contain no-repeat;pointer-events:none}.muted #so:after{left:auto;right:1px}
+.sound{display:grid;gap:14px}.sound label{display:grid;grid-template-columns:3em 1fr 2.2em;align-items:center;gap:10px;font-weight:700;font-size:18px}.sound input{width:100%;height:40px;accent-color:var(--red)}.sound b{text-align:right}
+@media(max-width:760px){#tools button{width:38px}#tools .ic{width:37px;height:37px}}
+@media(max-width:760px){.row:has(>#snd){flex-wrap:nowrap;gap:6px}.row:has(>#snd) button{flex:1;min-width:0;padding:4px 2px;gap:4px;justify-content:center;white-space:nowrap}.row:has(>#snd) .ic{width:34px;height:34px}}

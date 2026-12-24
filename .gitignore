@@ -20,3 +20,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 音樂原始檔含帳號名稱，只留在本機；上線用的在 assets/music
+art/music/

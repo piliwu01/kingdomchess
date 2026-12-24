@@ -11,7 +11,7 @@
 <main id="game" hidden>
   <canvas id="field" aria-label="戰場"></canvas>
   <div id="order" aria-label="行動順序"></div>
-  <div id="tools"><button id="tl" aria-label="向左旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/left.webp" alt=""></button><button id="tr" aria-label="向右旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/right.webp" alt=""></button><button id="zi" aria-label="放大" title="放大"><img class="ic" src="assets/ui/zoomin.webp" alt=""></button><button id="zo" aria-label="縮小" title="縮小"><img class="ic" src="assets/ui/zoomout.webp" alt=""></button><button id="mn" aria-label="選單" title="選單"><img class="ic" src="assets/ui/menu.webp" alt=""></button></div>
+  <div id="tools"><button id="tl" aria-label="向左旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/left.webp" alt=""></button><button id="tr" aria-label="向右旋轉視角" title="旋轉視角"><img class="ic" src="assets/ui/right.webp" alt=""></button><button id="zi" aria-label="放大" title="放大"><img class="ic" src="assets/ui/zoomin.webp" alt=""></button><button id="zo" aria-label="縮小" title="縮小"><img class="ic" src="assets/ui/zoomout.webp" alt=""></button><button id="so" class="mute" aria-label="開關聲音" title="開關聲音"><img class="ic" src="assets/ui/noise.webp" alt=""></button><button id="mn" aria-label="選單" title="選單"><img class="ic" src="assets/ui/menu.webp" alt=""></button></div>
   <div id="goal"></div>
   <div id="turn" aria-live="polite"></div>
   <div id="tip" role="status" hidden></div>
@@ -27,6 +27,8 @@
 <script src="src/workbook.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/ai.js"></script>
+<script src="src/tracks.js"></script>
+<script src="src/sound.js"></script>
 <script src="src/field.js"></script>
 <script src="src/account.js"></script>
 <script src="src/ui.js"></script>

@@ -1,5 +1,5 @@
 (function () {
-  const KC = globalThis.KC, { PASSIVE, VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai;
+  const KC = globalThis.KC, { PASSIVE, VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai, Snd = KC.sound;
   const $ = (s) => document.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const A = KC.account, store = { get(k) { try { return JSON.parse(localStorage.getItem(A.at(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(A.at(k), JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } A.changed(k); }, del(k) { try { localStorage.removeItem(A.at(k)); } catch { /* 同上 */ } A.changed(k); } };
   const ic = (n, c = '') => `<img class="ic ${c}" src="assets/ui/${n}.webp" alt="">`;
@@ -19,7 +19,7 @@
   }
   // ---------- 選單 ----------
   function menu() {
-    run++; G = null; busy = false; mode = null; F.stop(); $('#load').hidden = true; $('#game').hidden = true; $('#talk').hidden = true; closeModal(); $('#menu').hidden = false;
+    run++; G = null; busy = false; mode = null; F.stop(); $('#load').hidden = true; Snd.scene('title'); $('#game').hidden = true; $('#talk').hidden = true; closeModal(); $('#menu').hidden = false;
     if (A.expired) return A.leave(); opt = store.get(OPT) || opt; A.school.refresh().catch(() => {});
     const done = store.get(DONE) || []; let save = store.get(SAVE); if (!save || !save.S || !STAGES.some((s) => s.id === save.S.stage)) save = null; if (!vol) vol = (STAGES.find((s) => !done.includes(s.id)) || STAGES[STAGES.length - 1]).vol;
     $('#menu').innerHTML = `<div class="in"><h1><img src="assets/ui/logo.webp" alt="三國笑戰"></h1><div class="top"><p class="lead">照著《三國演義》打，但是沒有人正經。</p><span id="acct"></span></div>
@@ -27,7 +27,7 @@
       <div class="pair vols">${VOLS.map((n, i) => `<button data-vol="${i + 1}" aria-pressed="${vol === i + 1}"><span>第${'一二三四五'[i]}卷<small>${n}</small></span></button>`).join('')}</div>
       <div class="stage">${STAGES.map((s, i) => { if (s.vol !== vol) return ''; const open = !s.soon && ((A.who && A.who.role === 'teacher') || i === 0 || done.includes(STAGES[i - 1].id) || done.includes(s.id)); return `<button data-s="${s.id}" ${open ? '' : 'disabled'}>${ic('st-' + s.id)}<span>${s.name}<small>${open ? s.teach.filter((k) => k !== 'foelift').map((k) => LESSONS[k].name).join('、') : s.soon ? '圖還在畫' : '先打贏上一場'}</small></span>${!open ? ic('lock', 'end') : done.includes(s.id) ? '<img class="ic end" src="assets/ui/medal.webp" alt="已通關">' : ''}</button>`; }).join('')}</div>
       ${done.includes('changshe') || opt.all ? `<div class="pair"><button data-o="all" data-v="0" aria-pressed="${!opt.all}">${ic('how')}<span>慢慢學<small>逐關開放</small></span></button><button data-o="all" data-v="1" aria-pressed="${!!opt.all}">${ic('throw')}<span>全部玩法<small>每一關都能用</small></span></button></div>` : ''}
-      <div class="row"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button></div></div>`; acct();
+      <div class="row"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button><button id="snd">${ic('noise')}<span>聲音</span></button></div></div>`; acct(); $('#snd').onclick = sound;
     document.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { opt[b.dataset.o] = b.dataset.v === '1'; store.set(OPT, opt); menu(); }; });
     document.querySelectorAll('[data-vol]').forEach((b) => { b.onclick = () => { vol = +b.dataset.vol; menu(); }; });
     document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => begin({ S: fresh(b.dataset.s), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, true); });
@@ -35,6 +35,14 @@
     if (save) $('#resume').onclick = () => { if (save.two) { delete save.two; save.S.moved = save.S.acted = false; } save.quiz = true; begin(save, false); }; // 以前的存檔：兩人局改由電腦接手敵方，直接出手改成答題
     $('#how').onclick = how; $('#bank').onclick = bank;
   }
+  // ---------- 聲音 ----------
+  function sound() {
+    const s = Snd.set, bar = (k, name) => `<label>${name}<input type="range" min="0" max="100" step="5" value="${Math.round(s[k] * 100)}" data-k="${k}"><b>${Math.round(s[k] * 100)}</b></label>`;
+    const el = modal(`<h2>聲音</h2><div class="sound">${bar('music', '音樂')}${bar('fx', '音效')}</div><div class="row"><button class="go" id="sx">${ic('ok')}<span>好了</span></button><button id="sm" class="mute">${ic('noise')}<span>${s.on ? '全部靜音' : '打開聲音'}</span></button></div>`);
+    el.querySelectorAll('[data-k]').forEach((i) => { i.oninput = () => { i.nextElementSibling.textContent = i.value; Snd.change({ [i.dataset.k]: i.value / 100, on: true }); $('#sm span').textContent = '全部靜音'; }; i.onchange = () => { if (i.dataset.k === 'fx') Snd.fx('good'); }; });
+    $('#sx').onclick = closeModal; $('#sm').onclick = () => { Snd.change({ on: !Snd.set.on }); $('#sm span').textContent = Snd.set.on ? '全部靜音' : '打開聲音'; };
+  }
+  $('#so').onclick = () => { Snd.change({ on: !Snd.set.on }); tip(Snd.set.on ? '聲音打開了。' : '已經靜音。'); };
   // ---------- 登入 ----------
   function acct() { // 沒有帳號服務的地方（例如本機）不顯示
     const el = $('#acct'); if (!el) return; const w = A.who; if (!w && !A.online) { el.innerHTML = ''; return; }
@@ -52,13 +60,13 @@
   }
   A.onchange = (news) => { if (G || $('#menu').hidden) return; if (A.expired) return $('#modal').hidden ? A.leave() : undefined; if (news && $('#modal').hidden) { vol = 0; menu(); } else acct(); if (A.mustChange && $('#modal').hidden) login(true); };
   async function begin(g, intro) {
-    const token = ++run; G = g; busy = true; mode = null; target = null; shown = null; const st = stage();
+    const token = ++run; G = g; Snd.scene(intro && !stage().solemn ? 'talk' : Snd.trackOf(stage()), !!stage().solemn); busy = true; mode = null; target = null; shown = null; const st = stage();
     $('#menu').hidden = true; $('#game').hidden = false; $('#game').classList.toggle('night', !!st.night); $('#cmd').innerHTML = ''; $('#order').innerHTML = ''; $('#tip').hidden = true; $('#card').hidden = true; goal();
     let got = 0, waiting = false; const say = () => { if (waiting && token === run) { $('#load').hidden = false; $('#load').textContent = `戰場準備中⋯⋯ ${Math.round(got * 100)}%`; } }; $('#load').hidden = true;
     const ready = F.setup(G.S, !!st.night, (n) => { got = n; say(); }); // 看開場對話時就在抓圖
     if (intro) { await talk(st.intro, `assets/${st.scene}.webp`); if (token !== run) return; }
     waiting = true; const slow = setTimeout(say, 250); await ready; clearTimeout(slow); waiting = false; if (token !== run) return; $('#load').hidden = true;
-    await lesson(); if (token !== run) return;
+    await lesson(); if (token !== run) return; if (intro && !st.solemn) Snd.scene(Snd.trackOf(st));
     busy = false; next();
   }
 
@@ -147,13 +155,13 @@
   const pooled = () => { const own = store.get(BANK), all = A.school.bank, b = all && (A.who.role !== 'teacher' || !own || !own.list.length) ? all : own; return b && b.list.length ? (b.only ? b.list : [...b.list, ...KC.questions.builtin]) : KC.questions.builtin; };
   // 回傳答對與否；給 a 就把難度記進去（只有會造成傷害的出手）
   async function quiz(T = {}, a) {
-    const side = me().side, n = (G.S.streak || [0, 0])[side], more = n + 1 >= E.COMBO;
+    Snd.quiz(true); const side = me().side, n = (G.S.streak || [0, 0])[side], more = n + 1 >= E.COMBO;
     const { q, again } = KC.questions.pick(G, pooled(), side), id = KC.questions.key(q), still = KC.questions.keep(q), word = (x) => esc(KC.questions.bare(q.options[x])), o = [0, 1, 2, 3].map((i) => [still ? i : Math.random(), i]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     const lv = a && E.levels(G.S, a, me()) ? (a.level = KC.questions.levelOf(q)) : -1, up = ['', '加一成五', '加三成'][lv];
     T = { head: !more ? '答對，全力出手！' : n < E.COMBO ? '再對一題，威力加兩成！' : `連對 ${n} 題，威力加兩成！`, ok: more ? `連對 ${n + 1} 題，威力加兩成！${up ? `${KC.questions.NAMES[lv]}題再${up}！` : ''}` : up ? `答對了，${KC.questions.NAMES[lv]}題威力${up}！` : '答對了，全力出手！', no: '答錯了，這一下只剩七成威力。', go: '出手！', ...T };
-    const head = `<h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>${picture(q)}`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div>`)), ok = v === q.answer;
+    const head = `<h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>${picture(q)}`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div>`)), ok = v === q.answer; Snd.fx(ok ? 'good' : 'bad');
     if (ok) { G.right = (G.right || 0) + 1; G.wrong.forEach((w) => { if (w.id === id) w.fixed = true; }); } else { KC.questions.miss(G, q, side); G.wrong = [...G.wrong.filter((w) => w.id !== id), { id, q: q.q, a: still ? `${'ABCD'[q.answer]}　${KC.questions.bare(q.options[q.answer])}`.trim() : q.options[q.answer], why: q.why }]; }
-    const seen = ask(head + `<div class="opts">${o.map((x, i) => `<button disabled class="${x === q.answer ? 'ok' : x === v ? 'no' : ''}"><span>${'ABCD'[i]}　${word(x)}</span>${x === q.answer ? ic('ok') : x === v ? ic('cancel') : ''}</button>`).join('')}</div><h3 class="qr">${ok ? T.ok : T.no}</h3><p class="qw">${esc(q.why)}</p><div><button class="go" data-v="1">${T.go}</button></div>`); $('#sheet .qr').scrollIntoView({ block: 'center' }); await seen; return ok;
+    const seen = ask(head + `<div class="opts">${o.map((x, i) => `<button disabled class="${x === q.answer ? 'ok' : x === v ? 'no' : ''}"><span>${'ABCD'[i]}　${word(x)}</span>${x === q.answer ? ic('ok') : x === v ? ic('cancel') : ''}</button>`).join('')}</div><h3 class="qr">${ok ? T.ok : T.no}</h3><p class="qw">${esc(q.why)}</p><div><button class="go" data-v="1">${T.go}</button></div>`); $('#sheet .qr').scrollIntoView({ block: 'center' }); await seen; Snd.quiz(false); return ok;
   }
 
   // ---------- 流程 ----------
@@ -176,10 +184,10 @@
     const u = me(), el = $('#turn'); el.className = u.side ? 'foe' : ''; el.innerHTML = `<img src="${face(u.k)}" alt="">${human() ? `輪到${u.name}！` : E.isMad(u) ? `${u.name}抓狂了！` : u.name}`; void el.offsetWidth; el.classList.add('pop');
   }
   async function finish() {
-    const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0; renderOrder(); await wait(500); if (token !== run) return;
+    const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0; renderOrder(); await wait(500); if (token !== run) return; Snd.sting(won ? 'win' : 'lose', 'talk');
     if (won) { const d = store.get(DONE) || []; if (!d.includes(st.id)) store.set(DONE, [...d, st.id]); await talk(st.outro, null); if (token !== run) return; }
     const alive = S.units.filter((u) => u.side === 0 && u.hp > 0 && !E.isDummy(u)).length, total = S.units.filter((u) => u.side === 0 && !E.isDummy(u)).length, nxt = won && STAGES[i + 1] && !STAGES[i + 1].soon && STAGES[i + 1], lead = S.units.find((u) => u.leader), sad = !won && st.fail && (st.vol >= 3 || late || S.meter !== null || (['reach', 'leap'].includes(st.win) && lead.hp <= 0)) ? st.fail : null, seen = G.wrong;
-    if (nxt) F.preload(nxt.id);
+    if (nxt) F.preload(nxt.id); if (won && (!STAGES[i + 1] || STAGES[i + 1].vol !== st.vol)) Snd.sting('chapter', 'title');
     const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p><p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
       ${G.quiz && G.asked ? `<p>答對 <strong>${G.right || 0}／${G.asked}</strong> 題。</p>` : ''}${G.quiz && seen.length ? `<h3>答錯的題目</h3><ul>${seen.map((w) => `<li><span class="qw">${esc(w.q)}</span>${picture(pooled().find((q) => KC.questions.key(q) === w.id))}<br>答案：<strong>${esc(w.a)}</strong>。<span class="qw">${esc(w.why)}</span>${w.fixed ? '（後來答對了！）' : ''}</li>`).join('')}</ul>` : ''}${won && st.novel ? `<p class="novel"><strong>小說怎麼寫</strong>${st.novel}</p>` : ''}${won && STAGES[i + 1] && STAGES[i + 1].soon ? '<p>後面的關卡圖還在畫，畫好就開放。</p>' : won && (!nxt || nxt.vol !== st.vol) ? `<p><strong>第${'一二三四五'[st.vol - 1]}卷「${VOLS[st.vol - 1]}」完結！</strong></p>` : ''}<div class="row">${nxt ? `<button class="go" data-v="next">${ic('next')}<span>下一場：${nxt.name}</span></button>` : ''}<button ${nxt ? '' : 'class="go"'} data-v="again">${ic('retry')}<span>再打一次</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`);
     if (v === 'menu') { vol = nxt ? nxt.vol : st.vol; return menu(); } if (v === 'next') vol = nxt.vol; begin({ S: fresh(v === 'next' ? nxt.id : st.id), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, v === 'next');
@@ -430,7 +438,7 @@
   }
   async function after() { if (G.S.over) return finish(); if (E.riding(me()) || me().safe || G.S.fell) { if (await act({ type: 'end' })) next(); return; } target = null; mode = G.S.moved && G.S.acted ? 'face' : mode === 'lift' && !G.S.acted ? 'throw' : null; shown = me().id; render(); }
   async function onTile(p) {
-    if (!G || busy || G.S.over || !$('#modal').hidden || !$('#talk').hidden) return; const S = G.S, v = E.unitAt(S, p.x, p.y); if (!human()) { if (v) card(v.id); return; }
+    if (!G || busy || G.S.over || !$('#modal').hidden || !$('#talk').hidden) return; const S = G.S, v = E.unitAt(S, p.x, p.y); if (!human()) { if (v) card(v.id); return; } Snd.fx('tap');
     const u = me(), hit = (l) => l.some((q) => q.x === p.x && q.y === p.y);
     if (mode === 'move') { if (hit(E.reach(S, u).filter((q) => q.cost))) { if (await act({ type: 'move', x: p.x, y: p.y })) after(); } else tip('走不到那裡。'); return; }
     if (mode === 'attack') { if (v && v.side !== u.side && hit(E.attackTiles(S, u))) { if (target && target.x === p.x && target.y === p.y) return fire(); target = p; shown = v.id; render(); } else tip('那裡沒有可以打的敵人。'); return; }
@@ -445,7 +453,7 @@
   function onHover(p) { if (!G || busy || G.S.over || !G.S.units) return; const v = p && E.unitAt(G.S, p.x, p.y); card(v ? v.id : shown === null ? me().id : shown); }
 
   $('#tl').onclick = () => { F.rotate(-1); if (G && !busy) render(); }; $('#tr').onclick = () => { F.rotate(1); if (G && !busy) render(); }; $('#zi').onclick = () => F.zoom(1.25); $('#zo').onclick = () => F.zoom(0.8);
-  $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'menu') menu(); };
+  $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
   F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();

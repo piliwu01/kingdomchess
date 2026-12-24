@@ -246,12 +246,12 @@
   const WAIL_SAY = ['在下，張遼。', '呵呵，我叫張遼。', '大家好，張遼來了。'], CRY_SAY = ['哇——！媽——媽——！', '是張遼——！哇啊啊！', '我要回家！嗚嗚嗚！'], TOAST_SAY = ['關將軍，再來一杯！', '不喝就是不給面子！', '乾杯！叮叮噹噹！', '這杯是我爺爺敬的！'], TEA_SAY = ['先喝口茶。', '關某的臉，本來就紅。'];
   const FLAG_SAY = [['白旗！大家坐下，吃點心。', '還不急，讓他等。'], ['紅旗！就是現在！', '老將軍，衝——！']], WAIT_SAY = ['喂——！下來啊——！', '還要等多久啊！', '哈啊⋯⋯好無聊⋯⋯'], SPLASH_SAY = ['水來囉——！', '讓開讓開，潑水！'], DECOY_SAY = ['假的俺，站好！', '嘿嘿，這個俺比較瘦。'], FRIEND_SAY = ['痛快！再來！', '好力氣！', '你這招，教我！'];
   const MAD_SAY = ['你再說一次！', '別跑！給我站住！', '氣死我啦——！', '我娘都沒這樣說我！'], LAUGH_SAY = ['哈哈哈，在說誰啊？', '你認錯人了吧？', '就這樣？再練練吧！', '謝謝誇獎！'];
-  function burst(i, x, y, w, dur = 420, set = 'fx') { const p = pos(x, y); add(dur, (k) => { ctx.globalAlpha = Math.min(1, (1 - k) * 2.5); sprite(img[set + i], p.x, p.y + 8 + w * 0.15, w * (0.6 + k * 0.6)); }); }
+  function burst(i, x, y, w, dur = 420, set = 'fx') { KC.sound.burst(set + i); const p = pos(x, y); add(dur, (k) => { ctx.globalAlpha = Math.min(1, (1 - k) * 2.5); sprite(img[set + i], p.x, p.y + 8 + w * 0.15, w * (0.6 + k * 0.6)); }); }
 
   async function path(u, list, face, slide) { // 上面有人就一起走
     for (let i = 1; i < list.length; i++) {
       const [ax, ay] = list[i - 1], [bx, by] = list[i], ha = tiles[ay][ax].h, hb = tiles[by][bx].h;
-      if (!slide) u.face = KC.engine.dirTo({ x: ax, y: ay }, { x: bx, y: by });
+      if (!slide) { u.face = KC.engine.dirTo({ x: ax, y: ay }, { x: bx, y: by }); KC.sound.fx('step'); }
       await tween(slide ? 90 : 150, (k) => { u.x = ax + (bx - ax) * k; u.y = ay + (by - ay) * k; u.z = ha + (hb - ha) * k; u.lift = slide ? 0 : Math.sin(k * Math.PI) * (12 + Math.max(0, hb - ha) * 14); });
       u.x = bx; u.y = by; u.z = hb; u.lift = 0;
     }
@@ -265,7 +265,7 @@
     // 同一招的多個命中只喊一次
     const troop = V; // 播到一半換關就停，免得舊台詞跑到新關卡
     for (const e of events) {
-      if (V !== troop) return; const u = e.u !== undefined ? V[e.u] : null; if (u && !u.gone) reveal(u);
+      if (V !== troop) return; const u = e.u !== undefined ? V[e.u] : null; if (u && !u.gone) reveal(u); KC.sound.event(e);
       if (e.t === 'move') { await path(u, e.path, e.face); focus(u); }
       else if (e.t === 'undo') { Object.assign(u, { x: e.x, y: e.y, z: hAt(e.x, e.y), face: e.face }); }
       else if (e.t === 'face') u.face = e.face;
