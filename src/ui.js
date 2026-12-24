@@ -159,7 +159,8 @@
     try { ev = E.act(G.S, a); } catch (err) { busy = false; tip(err.message); return false; }
     if (a.type === 'end') G.turns++;
     F.setMarks({}); $('#cmd').innerHTML = ''; if (G.S.over) store.del(SAVE); else store.set(SAVE, G);
-    await F.play(ev); if (token !== run) return false; busy = false; return true;
+    try { await F.play(ev); } catch (err) { reportError(err); if (token === run) F.sync(); } // 動畫壞了也不能卡住整場
+    if (token !== run) return false; busy = false; return true;
   }
   async function next() {
     const token = run; if (G.S.over) return finish(); mode = null; target = null; shown = me().id; announce(); render();
@@ -324,7 +325,7 @@
         const wreck = mode === 'skill' ? [...new Set(E.skillBreaks(S, u, target.x, target.y).map((p) => { const t = E.tile(S, p.x, p.y), T = TERRAIN[t.k]; return `<div>${T.name} → <strong>${T.sturdy !== undefined && !t.worn ? '打壞，再一次就倒' : '打爛！'}</strong></div>`; }))] : [];
         const rows = vs.map((v) => { if (S.peace && v.side !== u.side) return `<div>${v.name} <strong>推開${mode === 'skill' && k.push > 1 ? '兩格' : '一格'}</strong></div>`; if (mode === 'skill' && k.charm) { const o = E.rivalOf(S, v); return `<div>${v.name} <strong>${o ? `吃醋，改打${o.name}` : '只會害羞，晚點行動'}</strong></div>`; } if (mode === 'skill' && k.heal) return `<div>${v.name} ${((f) => `<strong>恢復 ${f(true)}</strong>${G.quiz && f(true) !== f(false) ? `<span class="wrong">（答錯 ${f(false)}）</span>` : ''}`)((r) => Math.min(Math.round(k.heal * (G.quiz ? E.forceOf(S, u.side, r) : 1)), v.max - v.hp))}</div>`; if (mode === 'skill' && k.haste) return `<div>${v.name} <strong>接著行動</strong></div>`; const p = E.predict(S, u, v, mode === 'attack' ? 1 : k.power, mode === 'skill' && k.shape === 'area'), n = mode === 'skill' ? k.hits || 1 : 1, dmg = bite(p.dmg, v, true, n), bad = bite(p.dmg, v, false, n), text = line(v, Math.max(0, v.hp - dmg), Math.max(0, v.hp - bad));
           return mode === 'attack' ? `<div class="fc">${G.quiz ? `傷害 ${dmg}<span class="wrong">（答錯 ${bad}）</span>` : `傷害 ${dmg}　命中 ${p.hit}%`}</div><div>${text}</div><small>${['正面', '側面，傷害加成', '背後，傷害大增'][p.side]}${p.dh ? `・${p.dh > 0 ? '居高臨下' : '仰攻不利'}` : ''}${G.quiz && p.hit < 100 ? `・答對必中，答錯命中 ${p.hit}%` : ''}${CLASSES[v.k].aloof && !E.tower(u) && S.units.some((o) => o.side === u.side && CLASSES[o.k].stack) ? '・沒疊羅漢，傷害減半' : ''}</small>${hint(E.perks(S, u, v))}` : `<div>${text}</div>`; }).join('');
-        const show = (mode === 'skill' && k.push && !S.peace ? domino(target) : rows) + (mode === 'skill' && k.power ? hint([...new Set(vs.flatMap((v) => E.perks(S, u, v, true, k.shape === 'area')))]) : '');
+        const show = (mode === 'skill' && k.push && !S.peace && helps(target) ? domino(target) : rows) + (mode === 'skill' && k.power ? hint([...new Set(vs.flatMap((v) => E.perks(S, u, v, true, k.shape === 'area')))]) : '');
         html = `<div class="box">${mode === 'skill' ? `<h3>${k.name}</h3>` : ''}${show || (wreck.length ? '' : '<div>範圍內還沒有敵人。</div>')}${wreck.join('')}${mode === 'skill' && k.charge ? '<small>需要準備，敵人可能會走開。</small>' : ''}${stake(vs.some((v) => v))}</div><button class="go" data-c="ok">${ic(mode === 'attack' ? 'attack' : 'sk-' + u.k)}<span>${mode === 'attack' ? (S.peace ? '推！' : '攻擊！') : '放絕招！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
       } else html = back(mode === 'skill' ? `<strong>${c.skill.name}</strong><small>${c.skill.text}</small>` : '選一個敵人');
     } else if (mode === 'taunt') {

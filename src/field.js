@@ -236,7 +236,7 @@
     if (face !== undefined) u.face = face;
   }
   async function shake() { await tween(180, (k) => { panY = toY + Math.sin(k * 22) * 10 * (1 - k); }); }
-  const lines = (u, kind) => { const quiet = stg().solemn && SOLEMN[kind], own = ['guanold', 'guanping', 'lvmeng', 'kongold'].includes(u.k); const l = quiet && !own ? (u.side && SOLEMN.foe[kind]) || quiet : CLASSES[u.k].say[kind]; return l[Math.floor(Math.random() * l.length)]; };
+  const lines = (u, kind) => any(KC.data.linesOf(u.k, kind, stg().solemn, u.side));
   // 逐一播放引擎事件；V 是畫面上的單位狀態，與規則狀態分開
   async function play(events) {
     let group = false, mum = false; const chat = (id, t) => { if (!mum) say(id, t); mum = false; }; // mum：剛出糗，先不喊招
@@ -437,6 +437,8 @@
     V = S.units.map(view);
     await Promise.all([common(), load([...new Set([...V.map((u) => u.k), ...(KC.data.STAGES.find((s) => s.id === S.stage).waves || []).map((w) => w[1]), ...(V.some((u) => u.leader && u.k === 'caocao') ? ['caobare'] : []), ...(KC.data.STAGES.find((s) => s.id === S.stage).decoy ? ['dummy'] : [])])].flatMap((k) => [0, 1, 2, 3, 4, 5].map((i) => k + i).concat(CLASSES[k] && CLASSES[k].lift ? [0, 1, 2, 3].map((i) => 'lift-' + k + i) : [])))]); resize();
   }
+  // 動畫中途出錯時，把畫面直接對齊規則狀態，讓戰鬥能接著打
+  function sync() { V = S.units.map(view); tiles = JSON.parse(JSON.stringify(S.tiles)); loose = null; active = S.active; routed = [0, 1].map((s) => KC.engine.broken(S, s)); wet = !!S.doused; }
   // 放大時把鏡頭帶到輪到的角色
   function focus(u) { if (zoom <= 1) { toX = toY = 0; return; } const c = camera(), p = pos(u.x, u.y); [toX, toY] = bound(cv.width / 2 + panX - (p.x * c.s + c.x), (cv.height + inset) / 2 + panY - (p.y * c.s + c.y)); }
   function reveal(u) { if (zoom <= 1) return; const c = camera(), p = pos(u.x, u.y), x = p.x * c.s + c.x + toX - panX, y = p.y * c.s + c.y + toY - panY, m = 34 * (inset ? inset / 74 : 1); if (x < m || x > cv.width - m || y < inset + m || y > cv.height - m) focus(u); } // 出事的人不在畫面裡，鏡頭跟過去
@@ -463,5 +465,5 @@
   }
   function setZoom(m) { const z = Math.max(0.8, Math.min(2.6, zoom * m)), r = z / zoom; zoom = z; auto = false; [toX, toY] = zoom <= 1 ? [0, 0] : bound(toX * r, toY * r); panX = toX; panY = toY; }
   const toSet = (l) => (l ? new Set(l.map((p) => p.x + ',' + p.y)) : null);
-  KC.field = { init, setup, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
+  KC.field = { init, setup, sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
 })();

@@ -424,3 +424,7 @@ test('第五卷 9 位都接上被動，而且真的有作用', () => {
   assert.deepEqual(start('kongold'), [100, 105]); assert.deepEqual(start('huangcy'), [105, 100]);
 });
 test('不准打架的關卡，被動不會觸發', () => { const [S, u, v] = duel('soldier', 'caocao', [], 'yuanmen'); const ev = strike(S, v); assert(!ev.some((e) => e.t === 'trait' || e.t === 'hit')); assert.equal(E.perks(S, u, v).length, 0); });
+test('每位角色搬便當、扔東西都有台詞，不會讓畫面卡住', () => {
+  const D = KC.data; for (const k of Object.keys(D.CLASSES)) for (const kind of ['atk', 'hit', 'skill', 'ko', 'lift', 'throw']) for (const solemn of [false, true]) for (const foe of [0, 1]) { const l = D.linesOf(k, kind, solemn, foe); assert(Array.isArray(l) && l.length && l.every((t) => typeof t === 'string' && t), `${k} ${kind}`); }
+  assert.deepEqual(D.linesOf('guanping', 'lift', true, 0), D.SOLEMN.lift); assert.equal(D.linesOf('liubei', 'lift', false, 0), D.CLASSES.liubei.say.lift);
+});
