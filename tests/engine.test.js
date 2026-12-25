@@ -478,3 +478,10 @@ test('抓狂的對象踩在別人肩膀上，也打得到（會打在下面那�
   const spot = S.tiles.flatMap((r, y) => r.map((t, x) => ({ x, y }))).find((p) => [0, 1].every((d) => { const t = E.tile(S, p.x + d, p.y); return t && 'gd'.includes(t.k) && t.h === S.tiles[p.y][p.x].h; })); Object.assign(g, spot); Object.assign(l, { x: spot.x, y: spot.y, up: g.id }); g.tower = [l.id]; Object.assign(s, { x: spot.x + 1, y: spot.y, side: 0, mad: l.id, feud: true }); S.active = s.id; S.moved = S.acted = false;
   const plan = ai.plan(S); assert(plan.some((a) => a.type === 'attack')); plan.forEach((a) => { if (!S.over) E.act(S, a); });
 });
+test('前四關第一次打沒有怪事，打贏後重玩才有', () => {
+  for (const id of ['daxingshan', 'qingzhou', 'changshe', 'hulao']) for (const again of [false, true]) {
+    const S = E.create(id, 3, true, D.rulesOf(id, again)), seen = []; for (let i = 0; i < 300 && !S.over && S.round < 10; i++) { S.units.forEach((u) => { if (u.hp > 0) u.hp = u.max; }); E.act(S, { type: 'end' }).forEach((e) => { if (e.t === 'omen') seen.push(e.k); }); }
+    assert.equal(new Set(seen).size, again ? 3 : 0, id);
+  }
+  assert.deepEqual(D.rulesOf('bowang', true).sort(), D.rulesOf('bowang').sort());
+});

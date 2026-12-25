@@ -11,10 +11,10 @@
 
   const QUIZ = { name: '答題出手', icon: 'ui/quiz', text: '移動直接點。要攻擊、放絕招、丟東西砸人時，先答一題：答對必中、全力出手，答錯只剩七成威力。題目隨機出，越難越痛：普通題加一成五，難題加三成。連對三題，威力再加兩成！' };
   // 新開一局：預設只開放學過的玩法
-  const fresh = (id) => E.create(id, (Math.random() * 2 ** 31) | 0, true, opt.all ? undefined : rulesOf(id));
+  const fresh = (id) => E.create(id, (Math.random() * 2 ** 31) | 0, true, opt.all ? undefined : rulesOf(id, (store.get(DONE) || []).includes(id)));
   // 開打前介紹還沒看過的玩法
   async function lesson() {
-    const old = store.get(LEARNED) || [], l = [...(G.quiz ? ['quiz'] : []), ...rulesOf(G.S.stage)].filter((k) => !old.includes(k) && (!LESSONS[k] || !LESSONS[k].local || stage().teach.includes(k))), CARD = { ...LESSONS, quiz: QUIZ }; if (!l.length) return;
+    const old = store.get(LEARNED) || [], l = [...(G.quiz ? ['quiz'] : []), ...(G.S.rules || rulesOf(G.S.stage))].filter((k) => !old.includes(k) && (!LESSONS[k] || !LESSONS[k].local || stage().teach.includes(k))), CARD = { ...LESSONS, quiz: QUIZ }; if (!l.length) return;
     await ask(`<h2>${l[0] === 'quiz' && l.length === 1 ? '答題模式' : '這一關的新玩法'}</h2><div class="lesson">${l.map((k) => `<div><img src="assets/${CARD[k].icon}.webp" alt=""><p><strong>${CARD[k].name}</strong>${k === 'taunt' && G.quiz ? '答對題目，就能罵中敵人的痛處，氣得他直直衝過來。小心，敵人也會回嘴！' : CARD[k].text}</p></div>`).join('')}</div><div><button class="go" data-v="1">開打！</button></div>`); store.set(LEARNED, [...old, ...l]);
   }
   // ---------- 選單 ----------
@@ -25,7 +25,7 @@
     $('#menu').innerHTML = `<div class="in"><h1><img src="assets/ui/logo.webp" alt="三國笑戰"></h1><div class="top"><p class="lead">照著《三國演義》打，但是沒有人正經。</p><span id="acct"></span></div>
       ${save ? `<button class="go" id="resume">${ic('resume')}<span>接著打：${STAGES.find((s) => s.id === save.S.stage).name}</span></button>` : ''}
       <div class="pair vols">${VOLS.map((n, i) => `<button data-vol="${i + 1}" aria-pressed="${vol === i + 1}"><span>第${'一二三四五'[i]}卷<small>${n}</small></span></button>`).join('')}</div>
-      <div class="stage">${STAGES.map((s, i) => { if (s.vol !== vol) return ''; const open = !s.soon && ((A.who && A.who.role === 'teacher') || i === 0 || done.includes(STAGES[i - 1].id) || done.includes(s.id)); return `<button data-s="${s.id}" ${open ? '' : 'disabled'}>${ic('st-' + s.id)}<span>${s.name}<small>${open ? s.teach.filter((k) => k !== 'foelift').map((k) => LESSONS[k].name).join('、') : s.soon ? '圖還在畫' : '先打贏上一場'}</small></span>${!open ? ic('lock', 'end') : done.includes(s.id) ? '<img class="ic end" src="assets/ui/medal.webp" alt="已通關">' : ''}</button>`; }).join('')}</div>
+      <div class="stage">${STAGES.map((s, i) => { if (s.vol !== vol) return ''; const open = !s.soon && ((A.who && A.who.role === 'teacher') || i === 0 || done.includes(STAGES[i - 1].id) || done.includes(s.id)); return `<button data-s="${s.id}" ${open ? '' : 'disabled'}>${ic('st-' + s.id)}<span>${s.name}<small>${open && done.includes(s.id) && !rulesOf(s.id).includes('odd') ? '重玩有怪事' : open ? s.teach.filter((k) => k !== 'foelift').map((k) => LESSONS[k].name).join('、') : s.soon ? '圖還在畫' : '先打贏上一場'}</small></span>${!open ? ic('lock', 'end') : done.includes(s.id) ? '<img class="ic end" src="assets/ui/medal.webp" alt="已通關">' : ''}</button>`; }).join('')}</div>
       ${done.includes('changshe') || opt.all ? `<div class="pair"><button data-o="all" data-v="0" aria-pressed="${!opt.all}">${ic('how')}<span>慢慢學<small>逐關開放</small></span></button><button data-o="all" data-v="1" aria-pressed="${!!opt.all}">${ic('throw')}<span>全部玩法<small>每一關都能用</small></span></button></div>` : ''}
       <div class="row"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button><button id="snd">${ic('noise')}<span>聲音</span></button></div></div>`; acct(); $('#snd').onclick = sound;
     document.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { opt[b.dataset.o] = b.dataset.v === '1'; store.set(OPT, opt); menu(); }; });

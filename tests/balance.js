@@ -47,7 +47,8 @@ const WHO = ['熟手', '新手', '搬砸', '罵陣'];
 if (!isMainThread) {
   const { id, easy, rookie, n, full, p } = workerData, r = { id, easy, rookie, full, p, asked: 0, win: 0, turns: 0, stuck: 0 };
   for (let i = 0; i < n; i++) {
-    const S = E.create(id, i * 97 + 1, easy, full ? undefined : D.rulesOf(id)); let t = 0;
+    const S = E.create(id, i * 97 + 1, easy, full ? undefined : D.rulesOf(id, process.env.AGAIN === '1')); // AGAIN=1：打贏過再來玩
+    let t = 0;
     while (!S.over && t < 400) { t++; for (const a of coach.plan(S, [ai.plan, novice, thrower, jeerer][rookie])) { if (S.over) break; if (E.riding(S.units[S.active]) && a.type !== 'end') continue; if (p !== undefined && E.active(S).side === 0 && ['attack', 'skill', 'throw', 'toss', 'shoot', 'bluff', 'roar', 'debate', 'drum', 'pray', 'launch', 'talk', 'shed', 'cower', 'decoy', 'light', 'grip', 'wail', 'flag', 'dam', 'cover', 'splash', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) { r.asked++; a.right = Math.random() < p; a.level = any(KC.questions.builtin).level; } E.act(S, a); const on = E.alive(S).map((u) => u.x + ',' + u.y); if (new Set(on).size !== on.length) throw new Error('單位重疊'); } }
     if (!S.over) r.stuck++; else if (S.winner === 0) r.win++; r.turns += t;
   }
