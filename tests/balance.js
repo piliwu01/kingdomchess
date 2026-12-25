@@ -7,6 +7,7 @@ require('../src/questions.js'); require('../src/data.js'); require('../src/engin
 const any = (l) => l[Math.floor(Math.random() * l.length)];
 const { engine: E, ai, coach, data: D } = globalThis.KC, N = +process.argv[2] || 150;
 function novice(S) {
+  if (E.active(S).carry && !E.active(S).side) return ai.plan(S); // 捧著石頭跳槽過來的人
   const u = E.active(S), foes = E.alive(S, 1).filter((v) => v.mode !== 'kin'), home = { x: u.x, y: u.y }, near = () => Math.min(...foes.map((v) => E.dist(u, v)));
   const hits = () => E.attackTiles(S, u).filter((p) => { const v = E.unitAt(S, p.x, p.y); return v && v.side === 1 && v.mode !== 'kin'; });
   let best = null; for (const p of E.reach(S, u)) { u.x = p.x; u.y = p.y; const v = (hits().length ? 50 : 0) - near() + Math.random(); if (!best || v > best.v) best = { v, p }; }
@@ -15,6 +16,7 @@ function novice(S) {
   if (sk.length) list.push({ type: 'skill', ...any(sk) }); else if (at.length) list.push({ type: 'attack', ...any(at) });
   u.x = home.x; u.y = home.y; list.push({ type: 'end' }); return list.map(({ type, x, y }) => ({ type, x, y }));
 }
+// 不搬便當：便當砸不了人，搬了只會一直捧著。
 // 舉著就砸；空手時打得到人有一半機會照打，其餘找東西搬或丟人
 function thrower(S) {
   if (S.round > 15) return ai.plan(S); // 只會亂丟的人，打太久也會學乖
@@ -24,7 +26,7 @@ function thrower(S) {
   for (const p of E.reach(S, u)) {
     u.x = p.x; u.y = p.y; const gap = Math.min(...E.alive(S, 1).map((v) => E.dist(u, v)));
     if (u.carry) { see(-gap, p, null); E.throwTiles(S, u).forEach((t) => { const v = val(E.throwPlan(S, u, t.x, t.y).hits); if (v > 0) see(v + 50, p, { type: 'throw', ...t }); }); }
-    else E.liftTiles(S, u).forEach((t) => { const o = E.unitAt(S, t.x, t.y); if (!o) { if (E.tile(S, t.x, t.y).k === 'y') { u.carry = 'y'; E.throwTiles(S, u).forEach((q) => { const v = val(E.throwPlan(S, u, q.x, q.y).hits); if (v > 0) see(v + 10, p, [{ type: 'lift', ...t }, { type: 'throw', ...q }]); }); u.carry = ''; } else if (gap < 6 && p.cost <= 3) see(20 - gap, p, { type: 'lift', ...t }); } else if (o.side) E.tossTiles(S, u, o).forEach((q) => see(val(E.tossPlan(S, u, o, q.x, q.y).hits), p, { type: 'toss', v: o.id, ...q })); });
+    else E.liftTiles(S, u).filter((t) => !E.tile(S, t.x, t.y).box).forEach((t) => { const o = E.unitAt(S, t.x, t.y); if (!o) { if (E.tile(S, t.x, t.y).k === 'y') { u.carry = 'y'; E.throwTiles(S, u).forEach((q) => { const v = val(E.throwPlan(S, u, q.x, q.y).hits); if (v > 0) see(v + 10, p, [{ type: 'lift', ...t }, { type: 'throw', ...q }]); }); u.carry = ''; } else if (gap < 6 && p.cost <= 3) see(20 - gap, p, { type: 'lift', ...t }); } else if (o.side) E.tossTiles(S, u, o).forEach((q) => see(val(E.tossPlan(S, u, o, q.x, q.y).hits), p, { type: 'toss', v: o.id, ...q })); });
   }
   u.x = home.x; u.y = home.y; if (!best) return novice(S);
   return [...(best.p.x !== home.x || best.p.y !== home.y ? [{ type: 'move', x: best.p.x, y: best.p.y }] : []), ...(best.a ? [best.a].flat() : []), { type: 'end' }];

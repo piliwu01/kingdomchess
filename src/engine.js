@@ -1,10 +1,12 @@
 (function () {
   const KC = (globalThis.KC = globalThis.KC || {});
-  const { PASSIVE, BOX, SORE, TAUNT, BLUFF, TALK, DEBATE, CLASSES, TERRAIN, STAGES, DIRS, LIFT, TOSS } = KC.data;
+  const { PASSIVE, BOX, SORE, TAUNT, BLUFF, TALK, DEBATE, CLASSES, TERRAIN, STAGES, DIRS, LIFT, TOSS, oddsOf } = KC.data;
   const EASY_HP = 1.3, EASY_DMG = 0.7, COST = 2, MAX_KI = 3, FIRE_DMG = 14, WEAK = 0.7, HOT = 1.2, COMBO = 3, LEVELS = [1, 1.15, 1.3], LIFT_RUSH = 50, PANIC = 0.5, BUMP = 8, CRASH = 12, SOAK = 30, SLIP = 0.25, TALL = 0.5, ALOOF = 0.5, WET = 0.15, KIN = 0.35, NEED = 3, NAP = 2, ROAR = 3, SIDE = 3, SIGHT = 2;
   const FORT = 0.3, DARK = 0.5, AWAKE = 0.35, MEDDLE = 0.35, LIT = 2, WAIL = 3, LURE = 7, HIGH = 5, SPLASH = 3, GUARD = 4, FURY = 1.5, GUIDE = 3, PITS = 4, PITDMG = 26, HOLE = 1.8, TOUGH = 0.6, DARE = 5, SWEEP = 2, TWIST = 2, GIFT = 6, SHY = 0.35, DRY = 2, OIL = 2; // 第四卷：躲城裡、暗處、精神太好、別人插手、照亮範圍、哭聲、稻草人、旗號高度、潑水、斷後、紅旗
 
   const CRIT = 0.15, CRIT_DMG = 1.5, BLOCK = 0.15, RAGE = 1.2, SIP = 5, UP = 1.1, ECHO = 0.2, FRESH = 1.2, PAIR = 1.2, SLY = 1.15, FEAST = 15; // 被動
+
+  const EVERY = 3, HONK = 14, GLIDE = 20, LOUD = 3, FRAME = 3, COLD = 2; // 天降怪事：幾輪一件、被鵝撞的傷害、冰上滑多遠
 
   function rnd(S) {
     S.seed = (S.seed + 0x6d2b79f5) | 0;
@@ -66,7 +68,7 @@
       const q = queue(S), e = nextTick(q);
       q.forEach((x) => { if (x.type === 'charge') S.charges[x.id].ct = x.ct; else if (x.type === 'clock') S.clock = x.ct; else S.units[x.id].ct = x.ct; });
       if (e.type === 'charge') { const c = S.charges.splice(e.id, 1)[0]; if (!riding(S.units[c.unit])) resolveSkill(S, S.units[c.unit], c.x, c.y, c.m); checkEnd(S); }
-      else if (e.type === 'clock') { S.clock -= 100; S.round++; clockwork(S); if (S.over) return; blaze(S); burn(S); checkEnd(S); if (S.limit && S.round > S.limit && !S.over) { const w = stageOf(S).win === 'last' ? 0 : 1; S.over = true; S.winner = w; emit(S, 'over', { winner: w, late: w === 1 }); } }
+      else if (e.type === 'clock') { S.clock -= 100; S.round++; clockwork(S); if (S.over) return; oddity(S); if (S.over) return; blaze(S); burn(S); checkEnd(S); if (S.limit && S.round > S.limit && !S.over) { const w = stageOf(S).win === 'last' ? 0 : 1; S.over = true; S.winner = w; emit(S, 'over', { winner: w, late: w === 1 }); } }
       else {
         const u = S.units[e.id];
         if (u.hay) { u.hay = false; u.wary = true; u.ct -= 100; emit(S, 'blind', { u: u.id }); continue; } // 頭上蓋著草：少一回合
@@ -267,6 +269,69 @@
   // ---- 疑心、吵鬧：滿格就失敗 ----
   function raise(S, n, why, u) { const was = S.meter; S.meter = Math.max(0, Math.min(S.full, S.meter + n)); emit(S, 'meter', { n: S.meter - was, value: S.meter, why, u: u && u.id }); if (S.meter >= S.full && !S.over) { S.over = true; S.winner = 1; emit(S, 'over', { winner: 1, caught: true }); } }
   const headOf = (S) => S.units.find((u) => u.leader);
+  // ---- 天降怪事：前一輪預告（S.odd），時間到就發生 ----
+  const LANDING = 'gdbsei';
+  function landings(S, n) { // 我方走得到的空地，彼此隔開一點
+    const seen = new Set(alive(S, 0).filter((u) => cls(u).speed).flatMap((u) => reach(S, u, 99).map((p) => p.x + ',' + p.y))), out = [];
+    const l = each(S, (x, y) => { const t = S.tiles[y][x]; return seen.has(x + ',' + y) && LANDING.includes(t.k) && !t.box && !t.fire && !unitAt(S, x, y); }).map((p) => [rnd(S), p]).sort((a, b) => a[0] - b[0]).map((o) => o[1]);
+    for (const gap of [3, 0]) for (const p of l) if (out.length < n && !out.includes(p) && out.every((q) => dist(p, q) >= gap)) out.push(p); return out;
+  }
+  const solid = (u) => u.mode !== 'kin' && u.mode !== 'host' && !cls(u).boat; // 會被鵝撞、會在冰上滑的人
+  function lane(S) { // 挑人多的一排，左右或上下都可能
+    const l = [...S.tiles.map((_, y) => each(S, (x, b) => b === y)), ...S.tiles[0].map((_, x) => each(S, (a) => a === x))].map((tiles) => ({ tiles, n: tiles.filter((p) => { const u = unitAt(S, p.x, p.y); return u && solid(u); }).length + rnd(S) * 0.9 })).sort((a, b) => b.n - a.n).slice(0, 3);
+    const { tiles } = l[Math.floor(rnd(S) * l.length)]; return rnd(S) < 0.5 ? tiles : tiles.reverse();
+  }
+  const loud = (S, p) => each(S, (x, y) => S.tiles[y][x].k === 'U').some((h) => dist(h, p) <= LOUD); // 打噴嚏會吵到孔明的範圍
+  function oddity(S) {
+    if (!on(S, 'odd') || !oddsOf(S.stage).length) return; S.force = null;
+    if (S.ice && S.round > S.ice) { S.ice = 0; emit(S, 'thaw', {}); }
+    if (S.odd && S.round >= S.odd.at) { const o = S.odd; S.odd = null; ODDLY[o.k](S, o); }
+    if ((S.round + (stageOf(S).thunder ? 0 : 1)) % EVERY || (S.limit && S.round >= S.limit)) return;
+    if (!S.bag || !S.bag.length) S.bag = oddsOf(S.stage).filter((k, _, l) => l.length < 2 || k !== S.last); // 全部輪過一次才會重複
+    const k = S.bag.splice(S.peace ? 0 : Math.floor(rnd(S) * S.bag.length), 1)[0], o = { k, at: S.round + 1, tiles: [] }; S.last = k; S.odd = o;
+    if (k === 'bento') o.tiles = landings(S, 3); else if (k === 'goose') o.tiles = lane(S);
+    else if (k === 'sneeze') { const l = alive(S, 0); o.u = l[Math.floor(rnd(S) * l.length)].id; o.tiles = each(S, (x, y) => !terr(S.tiles[y][x]).block && loud(S, { x, y })); }
+    else if (k === 'photo') o.tiles = each(S, (x, y) => !terr(S.tiles[y][x]).block && dist(S.units.find((v) => v.k === stageOf(S).sight), { x, y }) <= FRAME);
+    emit(S, 'omen', { ...o });
+    if (k === 'nap') { S.units.forEach((u) => { u.ate = false; }); S.feast = S.round; landings(S, 2).forEach((p) => { tile(S, p.x, p.y).box = true; emit(S, 'drop', p); }); }
+  }
+  const ODDLY = {
+    bento(S, o) { const l = o.tiles.filter((p) => { const t = tile(S, p.x, p.y); return LANDING.includes(t.k) && !t.box && !t.fire; }); S.feast = S.round; l.forEach((p) => { tile(S, p.x, p.y).box = true; }); emit(S, 'manna', { tiles: l }); munch(S); },
+    goose(S, o) {
+      emit(S, 'stampede', { tiles: o.tiles }); const [a, b] = o.tiles, d = dirTo(a, b);
+      o.tiles.map((p) => unitAt(S, p.x, p.y)).filter((v) => v && solid(v)).forEach((v) => {
+        if (v.hp <= 0) return; hurt(S, v, v.side ? HONK : Math.min(v.hp - 1, Math.round(HONK / 2)), '被鵝撞飛'); if (v.hp <= 0) return; // 自己人至少留 1 體力
+        const sides = rnd(S) < 0.5 ? [(d + 1) % 4, (d + 3) % 4] : [(d + 3) % 4, (d + 1) % 4], open = sides.find((s) => { const p = { x: v.x + DIRS[s][0], y: v.y + DIRS[s][1] }; return free(S, p) && tile(S, p.x, p.y).h <= tile(S, v.x, v.y).h + 1; });
+        push(S, { side: 0 }, v, open === undefined ? sides[0] : open, 1);
+      });
+    },
+    ice(S) { S.ice = S.round; emit(S, 'freeze', {}); },
+    nap(S) {
+      const l = alive(S).filter((u) => cls(u).speed && !u.tied && solid(u)), out = l.filter((u) => !u.ate); out.forEach((u) => { u.ct -= 100; });
+      emit(S, 'siesta', { list: out.map((u) => u.id), up: l.filter((u) => u.ate).map((u) => u.id) });
+    },
+  };
+  // 不准打架的關卡專用：都不傷人
+  Object.assign(ODDLY, {
+    gale(S) { // 洗牌後每個人坐到下一個人的位子，沒有人留在原地
+      const l = alive(S).filter(solid).map((u) => [rnd(S), u]).sort((a, b) => a[0] - b[0]).map((o) => o[1]), at = l.map((u) => ({ x: u.x, y: u.y })); l.forEach((u, i) => Object.assign(u, at[(i + 1) % l.length]));
+      emit(S, 'gale', { list: l.map((u) => ({ u: u.id, x: u.x, y: u.y })) });
+    },
+    call(S) {
+      const c = S.units.find((u) => u.boss), v = alive(S, 0).sort((a, b) => dist(a, c) - dist(b, c) || (a.leader ? 1 : 0) - (b.leader ? 1 : 0))[0]; c.face = dirTo(c, v); emit(S, 'call', { u: c.id, v: v.id, hit: !!v.leader, face: c.face });
+      raise(S, v.leader ? 2 : -1, v.leader ? '被點名了' : '原來不是劉備', headOf(S));
+    },
+    sneeze(S, o) { const u = S.units[o.u], near = loud(S, u); emit(S, 'sneeze', { u: u.id, near }); if (near) raise(S, 2, '哈啾', u); },
+    chill(S) {
+      const l = alive(S), out = l.filter((u) => l.some((v) => v !== u && dist(u, v) <= COLD)); out.forEach((u) => { u.ct -= 100; }); emit(S, 'chill', { u: headOf(S).id, list: out.map((u) => u.id) });
+    },
+    photo(S) {
+      const g = S.units.find((v) => v.k === stageOf(S).sight), l = alive(S).filter((u) => u !== g && !tower(u) && dist(u, g) <= FRAME).sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || dist(a, g) - dist(b, g)), list = [];
+      l.forEach((u) => { if (dist(u, g) > 1) { const p = each(S, (x, y) => free(S, { x, y }) && dist({ x, y }, g) < dist(u, g)).sort((a, b) => dist(a, g) - dist(b, g) || dist(a, u) - dist(b, u))[0]; if (p) { u.x = p.x; u.y = p.y; } } list.push({ u: u.id, x: u.x, y: u.y }); });
+      emit(S, 'photo', { u: g.id, list }); if (l.some((u) => u.leader)) gain(S, 1, '合照笑得很甜', headOf(S)); if (!S.over) munch(S); scold(S);
+    },
+    cheers(S) { const h = headOf(S), ok = h.hold != null; emit(S, 'cheers', { u: h.id, ok, list: alive(S, 1).filter((v) => v.mode !== 'host').map((v) => v.id) }); raise(S, ok ? -1 : 2, ok ? '魯肅擋酒' : '自己喝', h); },
+  });
   // 每一輪開始時的關卡事件：打雷、擂鼓、援軍
   function clockwork(S) {
     const st = stageOf(S);
@@ -375,7 +440,7 @@
   // 撞退：撞到人就像骨牌一路推下去；撞牆會痛，掉進水裡變落湯雞、晚點才輪到
   function knock(S, by, v, dmg, why) { const d = v.side === by.side ? Math.min(v.hp - 1, Math.round(dmg * 0.4)) : dmg; if (d > 0) hurt(S, v, d, why); }
   function push(S, by, v, dir, n, chain = new Set([v.id])) {
-    if (v.tied || v.locked) return; const [dx, dy] = DIRS[dir]; topple(S, v); if (S.peace) v.away = awayFor(S, v);
+    if (v.tied || v.locked) return; const [dx, dy] = DIRS[dir]; topple(S, v); if (S.ice) n = GLIDE; if (S.peace) v.away = awayFor(S, v);
     for (let i = 0; i < n && v.hp > 0; i++) {
       const x = v.x + dx, y = v.y + dy, t = tile(S, x, y), h = tile(S, v.x, v.y).h, w = unitAt(S, x, y);
       if (!t || shut(v, t) || t.h > h + 1 || (w && chain.has(w.id))) { knock(S, by, v, BUMP, '撞到了'); return; }
@@ -485,7 +550,7 @@
   }
   // 停在便當上的人把它吃掉
   function munch(S) {
-    alive(S).forEach((u) => { const t = tile(S, u.x, u.y); if (!t.box) return; delete t.box; S.prev = null; const amt = Math.min(BOX.heal, u.max - u.hp); u.hp += amt; emit(S, 'eat', { u: u.id, amt, hp: u.hp }); });
+    alive(S).forEach((u) => { const t = tile(S, u.x, u.y); if (!t.box) return; delete t.box; S.prev = null; const amt = Math.min(BOX.heal, u.max - u.hp); u.hp += amt; u.ate = true; emit(S, 'eat', { u: u.id, amt, hp: u.hp }); });
   }
   // 手滑：東西飛向旁邊的自己人，主將優先；沒有自己人就飛歪
   function slip(S, u, a) {
@@ -530,12 +595,13 @@
     },
     undo(S, a, u) { must(S.moved && !S.acted && S.prev, '不能收回'); Object.assign(u, S.prev); S.prev = null; S.moved = false; emit(S, 'undo', { u: u.id, x: u.x, y: u.y, face: u.face }); },
     attack(S, a, u) {
-      must(!S.acted, '這回合已經行動過'); must(!u.carry, '手上有東西，沒空打人'); const v = unitAt(S, a.x, a.y); must(v && (v.side !== u.side || u.mad === v.id) && has(attackTiles(S, u), a), '打不到那裡'); must(!v.guise || u.side === 0, '他有鬍子，看起來是自己人'); must(!v.hid || u.side === 0, '找不到曹操在哪裡');
+      must(!S.acted, '這回合已經行動過'); must(!u.carry, '手上有東西，沒空打人'); const v = unitAt(S, a.x, a.y); must(v && (v.side !== u.side || u.mad === v.id || (v.tower || []).includes(u.mad)) && has(attackTiles(S, u), a), '打不到那裡'); must(!v.guise || u.side === 0, '他有鬍子，看起來是自己人'); must(!v.hid || u.side === 0, '找不到曹操在哪裡');
       const p = predict(S, u, v); u.face = dirTo(u, v); S.acted = true; S.prev = null;
       answer(S, a, u); emit(S, 'attack', { u: u.id, v: v.id, face: u.face, ranged: dist(u, v) > 1 });
       if (S.peace) { push(S, u, v, u.face, 1); return; } // 只准推，不准打
       if (stageOf(S).grace && p.side === 2 && v.mode !== 'kin') { if (u.side) raise(S, -1, '手下偷襲，好丟臉', S.units.find((o) => o.k === stageOf(S).talk.to)); else gain(S, -1, '背後偷襲，沒風度', u); }
       if (a.right || rnd(S) * 100 < p.hit || cls(v).boat) { const crit = has1(u, 'crit') && a.right !== false && !S.steady && p.dmg > 0 && rnd(S) < CRIT, d = isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg; hurt(S, v, crit ? scale(d, CRIT_DMG) : d, p.side === 2 ? '背後偷襲' : '', { by: u.id, ...(crit ? { crit } : {}) }); } else emit(S, 'miss', { u: v.id }); feud(S, v, u);
+      if (S.ice && !S.over && v.hp > 0 && solid(v) && S.events.some((e) => e.t === 'hit' && e.u === v.id)) push(S, u, v, u.face, 1); // 冰上一打就滑
       checkEnd(S);
     },
     skill(S, a, u) {

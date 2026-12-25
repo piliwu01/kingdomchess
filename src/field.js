@@ -13,6 +13,7 @@
   const GROW = { bandit: 1.22, dengmao: 1.5, chengyuanzhi: 1.06, liubei: 1.1, guanyu: 1.2, archer: 1.08, spear: 1.1, huangfu: 1.05, dianwei: 1.15 }; // 舉物圖與原圖的比例差
   let routed = [false, false]; // 主將已倒下、全軍大亂的一方
   let wet = false; // 上方谷下雨了
+  let omen = null, itchy = null, ice = false, flock = null; // 天降怪事：預告的格子、結冰、衝過去的鵝 [{x, y, z, hop, back, flip}]
   let loose = null; // 飛在空中或滾動中的東西 {k, hot, x, y, z, lift, spin}
   const BLIND_SAY = ['誰把燈關了？', '我瞎了！我瞎了！', '天怎麼黑了？', '這草⋯⋯還挺香的。'];
   const PANIC_SAY = [['主將飛走了！怎麼辦！', '我、我想回家！'], ['老大沒了！快逃啊！', '那今天的便當誰發？']];
@@ -31,7 +32,7 @@
   const poses = (k) => [0, 1, 2, 3, 4, 5].map((i) => k + i).concat(CLASSES[k] && CLASSES[k].lift ? [0, 1, 2, 3].map((i) => 'lift-' + k + i) : []);
   // 一關要用的圖：first 是開場就看得到的，rest 可以邊打邊抓
   function cast(st, map, units) {
-    const on = units.map((u) => u.k), kinds = new Set([...on, ...(st.waves || []).map((w) => w[1]), ...(units.some((u) => u.leader && u.k === 'caocao') ? ['caobare'] : []), ...(st.decoy ? ['dummy'] : [])]);
+    const on = units.map((u) => u.k), kinds = new Set([...on, ...(st.waves || []).map((w) => w[1]), ...(units.some((u) => u.leader && u.k === 'caocao') ? ['caobare'] : []), ...(st.decoy ? ['dummy'] : []), ...(KC.data.oddsOf(st.id).includes('goose') ? ['goose'] : [])]);
     const first = new Set([...[0, 1, 2, 3, 4, 5, 6].map((i) => 'ground' + i), 'tag0', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'bento0', 'ui/leader', 'ui/boss', ...map.flat().map((t) => TERRAIN[t.k].prop).filter((p) => p !== undefined).map((p) => 'props' + p), ...on.flatMap((k) => [k + 0, k + 3])]);
     return { first: [...first], rest: [...kinds].flatMap(poses).concat(COMMON()).filter((n) => !first.has(n)) };
   }
@@ -139,6 +140,7 @@
     ctx.drawImage(im, -f[0] * size, -f[1] * size, size, size); ctx.restore();
     if (floor) return; const high = riders(u).length * STEP;
     if (S.units[u.id].guise && u.guise && !u.gone && !u.spin) sprite(img['ui/guise'], cx + u.ox - 40, cy - 66 - u.lift, 32);
+    if (u.id === itchy && !u.gone && !u.spin) sprite(img['ui/alert'], cx + u.ox + 44, cy - 62 - u.lift, 44);
     if (u.cry && !u.gone && !u.spin) sprite(img['ui/cry'], cx + u.ox + 42, cy - 62 - u.lift, 40);
     if (u.fury && !u.gone && !u.spin) sprite(img['ui/flag'], cx + u.ox - 42, cy - 62 - u.lift, 38);
     if (u.brace && !u.gone && !u.spin) sprite(img['ui/cover'], cx + u.ox - 42, cy - 62 - u.lift, 38);
@@ -165,10 +167,15 @@
     const items = [];
     for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) items.push({ d: at(x, y, 0).d, k: 0, x, y });
     V.forEach((u) => { if (!u.gone && u.up === null) items.push({ d: at(u.x, u.y, 0).d + 0.02, k: 1, u }); });
+    if (flock) flock.forEach((g) => items.push({ d: at(g.x, g.y, 0).d + 0.04, k: 3, g }));
     if (loose) items.push({ d: at(loose.x, loose.y, 0).d + 0.03, k: 2 });
     items.sort((a, b) => a.d - b.d || a.k - b.k);
     const [cw, ch] = size();
     for (const it of items) {
+      if (it.k === 3) { // 鵝群：借用大鵝的圖
+        const g = it.g, p = at(g.x, g.y, g.z), dir = (g.dir + rot) % 4, y = p.y + H / 2; ctx.fillStyle = 'rgba(20,14,10,.3)'; ctx.beginPath(); ctx.ellipse(p.x, y + 3, 22, 9, 0, 0, 7); ctx.fill();
+        ctx.save(); ctx.translate(p.x, y - g.hop); ctx.scale(dir === 0 || dir === 3 ? -1 : 1, 1); sprite(img['goose' + (dir > 1 ? 4 : 1)], 0, 8, 84); ctx.restore(); continue;
+      }
       if (it.k === 2) { const p = at(loose.x, loose.y, loose.z), y = p.y + H * 0.8; ctx.fillStyle = 'rgba(20,14,10,.3)'; ctx.beginPath(); ctx.ellipse(p.x, y - 6, 26, 11, 0, 0, 7); ctx.fill(); drawProp(loose.k, loose.hot, p.x, y - loose.lift, loose.spin); continue; }
       if (it.k) { drawUnit(it.u, now); continue; }
       const { x, y } = it, t = tiles[y][x], T = TERRAIN[t.k], p = at(x, y, t.h), [a, b] = turn(x, y);
@@ -177,6 +184,8 @@
       top(img['ground' + T.tex], p, x & 1, y & 1);
       ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(30,20,10,.28)'; diamond(p); ctx.stroke();
       const key = x + ',' + y;
+      if (ice) { diamond(p, 0.02); ctx.fillStyle = 'rgba(176,228,255,.55)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.moveTo(p.x - 18, p.y + H * 0.5); ctx.lineTo(p.x - 2, p.y + H * 0.36); ctx.moveTo(p.x + 2, p.y + H * 0.66); ctx.lineTo(p.x + 14, p.y + H * 0.55); ctx.stroke(); }
+      if (omen && omen.has(key)) { const g = calm ? 0.5 : 0.5 + 0.5 * Math.sin(now / 200); diamond(p, 0.04); ctx.fillStyle = `rgba(178,72,255,${0.5 + 0.25 * g})`; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,236,130,${0.6 + 0.4 * g})`; ctx.stroke(); }
       if (stg().stars && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tiles[y + b] && tiles[y + b][x + a] && tiles[y + b][x + a].k === '8')) { diamond(p, 0); ctx.fillStyle = 'rgba(255,196,90,.26)'; ctx.fill(); }
       if (stg().lamps) { diamond(p, 0); ctx.fillStyle = KC.engine.litAt({ tiles }, { x, y }) ? 'rgba(255,196,90,.2)' : 'rgba(12,16,58,.42)'; ctx.fill(); } // 夜戰：火盆照得到的地方才亮
       if (marks.move && marks.move.has(key)) { diamond(p, 0.05); ctx.fillStyle = 'rgba(30,110,235,.68)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#d6ecff'; ctx.stroke(); }
@@ -215,7 +224,7 @@
   const add = (dur, drawFn, delay = 0) => fx.push({ t0: performance.now() + delay, dur, draw: drawFn });
   function tween(dur, f) { // 計時器驅動，分頁隱藏也會完成
     if (calm) dur /= 3; const t0 = performance.now();
-    return new Promise((ok) => { const id = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / dur); f(k); if (k >= 1) { clearInterval(id); ok(); } }, 16); });
+    return new Promise((ok, no) => { const id = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / dur); try { f(k); } catch (e) { clearInterval(id); no(e); return; } if (k >= 1) { clearInterval(id); ok(); } }, 16); });
   }
   function floatText(u, text, color, sz = 30, delay = 0, up = 0) { const p = pos(u.x, u.y); add(1000, (k) => { ctx.globalAlpha = Math.min(1, 3 - k * 3); label(text, p.x, p.y - 82 - up - Math.sin(Math.min(1, k * 2) * Math.PI / 2) * 34, sz, color); }, delay); }
   function say(u, text) {
@@ -227,6 +236,10 @@
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1d1713'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(p.x - w / 2 + bx, y - 19, w, 36, 12); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x - 8, y + 16); ctx.lineTo(p.x, y + 28); ctx.lineTo(p.x + 9, y + 16); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1d1713'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, p.x + bx, y);
     });
+  }
+  // 畫面正中央的大字，太長就縮小，手機也看得清楚
+  function banner(text, color, sz) {
+    add(1700, (k) => { ctx.setTransform(1, 0, 0, 1, 0, 0); const d = Math.min(devicePixelRatio || 1, 2), s = Math.min(sz * d, (cv.width * 0.92) / text.length); ctx.globalAlpha = Math.min(1, k * 10, (1 - k) * 6); label(text, cv.width / 2, inset + (cv.height - inset) * 0.3, s * (1 + 0.25 * Math.max(0, 1 - k * 8)), color); });
   }
   // 頭旁邊冒出一個圖示，彈一下再消失
   function popIcon(v, name, dur, size) { add(dur, (k) => { const p = pos(v.x, v.y), b = img[name], s = size * Math.min(1, k * 7) * (1 + 0.12 * Math.sin(k * 30) * (1 - k)); if (!b.naturalWidth) return; ctx.globalAlpha = Math.min(1, (1 - k) * 5); ctx.drawImage(b, p.x + 48 - s / 2, p.y - 40 - s / 2, s, s); }); }
@@ -328,6 +341,43 @@
       else if (e.t === 'haste') { floatText(u, e.slow ? '慢半拍⋯⋯提早一點' : '馬上行動！', '#ffc53d', 28); await wait(400); }
       else if (e.t === 'push') { u.pose = 2; await path(u, e.path, undefined, true); }
       else if (e.t === 'drop') { loose = null; tiles[e.y][e.x].box = true; await wait(200); }
+      // ---- 天降怪事 ----
+      else if (e.t === 'omen') { omen = toSet(e.tiles); itchy = e.u !== undefined ? e.u : null; if (hooks.odd) await hooks.odd(e.k); if (V !== troop) return; banner(KC.data.ODD[e.k].soon.replace('{n}', u ? S.units[e.u].name : ''), '#ffe27a', 38); if (hooks.meter) hooks.meter(); await wait(1500); }
+      else if (e.t === 'manna') {
+        omen = null; if (hooks.meter) hooks.meter(); banner('開飯啦——！', '#ffe27a', 52); const from = e.tiles.map((p) => ({ p, z: hAt(p.x, p.y) }));
+        add(700, (k) => from.forEach(({ p }) => { const q = pos(p.x, p.y); sprite(img.bento0, q.x, q.y + 10 - 620 * (1 - k * k), 50); })); await wait(690); e.tiles.forEach((p) => { tiles[p.y][p.x].box = true; burst(1, p.x, p.y, 110, 420, 'fxt'); }); if (!calm) await shake(); await wait(450);
+      }
+      else if (e.t === 'stampede') {
+        const l = e.tiles, d = KC.engine.dirTo(l[0], l[1]), n = l.length, [dx, dy] = KC.data.DIRS[d], out = (i) => { const c = Math.max(0, Math.min(n - 1, i)), a = l[Math.floor(c)], over = i - c; return { x: l[0].x + dx * i, y: l[0].y + dy * i, z: hAt(l[Math.round(c)].x, l[Math.round(c)].y), a, over }; };
+        omen = null; if (hooks.meter) hooks.meter(); banner('嘎嘎嘎嘎嘎——！', '#fff', 52); KC.sound.fx('panic');
+        await tween(1500, (k) => { flock = [0, 1.1, 2, 3.1, 4].map((lag, i) => { const o = out(-1.5 + k * (n + 6) - lag); return { x: o.x, y: o.y, z: o.z, dir: d, hop: Math.abs(Math.sin(k * 26 + i * 1.3)) * 20, off: o.over < -1.5 || o.over > 1.5 }; }).filter((g) => !g.off); }); flock = null; group = true;
+      }
+      else if (e.t === 'freeze') { omen = null; ice = true; if (hooks.meter) hooks.meter(); banner('地板結冰了！一撞就滑！', '#cfe9ff', 44); const l = V.filter((v) => !v.gone && v.up === null); await tween(1100, (k) => l.forEach((v, i) => { v.spin = Math.sin(k * 16 + i) * 0.22 * (1 - k); v.ox = Math.sin(k * 13 + i * 2) * 9 * (1 - k); })); l.forEach((v) => { v.spin = v.ox = 0; }); await wait(300); }
+      else if (e.t === 'gale') {
+        omen = null; if (hooks.meter) hooks.meter(); banner('大風吹——！', '#ffe27a', 56); const l = e.list.map((q) => ({ v: V[q.u], q, x: V[q.u].x, y: V[q.u].y, z: V[q.u].z })); if (l[0]) say(l[0].q.u, any(['我的位子呢？！', '誰推我！', '等等，我還沒準備好！']));
+        await tween(1500, (k) => l.forEach((f, i) => { const m = k * k * (3 - 2 * k); f.v.x = f.x + (f.q.x - f.x) * m; f.v.y = f.y + (f.q.y - f.y) * m; f.v.z = f.z + (hAt(f.q.x, f.q.y) - f.z) * m; f.v.lift = Math.sin(k * Math.PI) * (110 + (i % 3) * 30); f.v.spin = k * Math.PI * 4 * (i % 2 ? 1 : -1); }));
+        l.forEach((f) => { Object.assign(f.v, { x: f.q.x, y: f.q.y, z: hAt(f.q.x, f.q.y), lift: 0, spin: 0 }); burst(1, f.q.x, f.q.y, 80, 320); }); if (!calm) await shake(); await wait(400);
+      }
+      else if (e.t === 'call') { const v = V[e.v]; if (hooks.meter) hooks.meter(); u.face = e.face; u.pose = 1; say(e.u, '天下英雄——就是你！'); await tween(1100, (k) => { u.scale = 1 + Math.sin(k * Math.PI) * 0.3; }); u.scale = 1; popIcon(v, 'ui/alert', 1300, 64); say(e.v, e.hit ? '（完了，指到我了！）' : v.k === 'zhangfei' ? '嘿嘿，俺早就知道！' : '承讓。關某的鬍子確實很英雄。'); await tween(900, (k) => { v.lift = Math.abs(Math.sin(k * 9)) * 22; }); v.lift = 0; await wait(500); }
+      else if (e.t === 'sneeze') {
+        if (hooks.meter) hooks.meter(); say(e.u, '哈⋯⋯哈⋯⋯'); await tween(1000, (k) => { u.scale = 1 + k * 0.35; u.spin = -k * 0.25; }); u.scale = 1; u.spin = 0; omen = null; itchy = null; banner('哈啾——！！', '#fff', 60); u.pose = 2; for (let i = 0; i < 3; i++) burst(3, u.x, u.y, 170 + i * 110, 480); if (!calm) await shake();
+        await tween(400, (k) => { u.lift = Math.sin(k * Math.PI) * 50; }); u.lift = 0; if (!e.near) floatText(u, '跑得夠遠，沒吵到！', '#8cf07a', 28, 0, 30); await wait(600);
+      }
+      else if (e.t === 'chill') {
+        if (hooks.meter) hooks.meter(); say(e.u, any(['孔明的孔，為什麼要通風？', '草船借箭，箭說：我「賤」嗎？', '扇子為什麼不說話？怕漏風。'])); await wait(1700); banner(e.list.length ? '⋯⋯好冷⋯⋯' : '離太遠，沒有人聽到！', '#cfe9ff', 48); const l = e.list.map((id) => V[id]); l.forEach((v) => { v.pose = 2; floatText(v, '少一回合', '#cfe9ff', 24, 200); });
+        await tween(1200, (k) => l.forEach((v) => { v.ox = Math.sin(k * 70) * 4; })); l.forEach((v) => { v.ox = 0; v.pose = 0; }); await wait(400);
+      }
+      else if (e.t === 'photo') {
+        omen = null; if (hooks.meter) hooks.meter(); say(e.u, '來來來！靠過來一點，笑！'); const l = e.list.map((q) => ({ v: V[q.u], q, x: V[q.u].x, y: V[q.u].y, z: V[q.u].z })); await wait(500);
+        await tween(700, (k) => l.forEach((f) => { f.v.x = f.x + (f.q.x - f.x) * k; f.v.y = f.y + (f.q.y - f.y) * k; f.v.z = f.z + (hAt(f.q.x, f.q.y) - f.z) * k; f.v.lift = Math.abs(Math.sin(k * 9)) * 14; })); l.forEach((f) => { Object.assign(f.v, { x: f.q.x, y: f.q.y, z: hAt(f.q.x, f.q.y), lift: 0 }); });
+        banner(l.length ? '一、二、三，喀嚓！' : '沒有人要入鏡⋯⋯', '#ffe27a', 48); await wait(700); await tween(500, (k) => { flash = calm ? 0 : 1 - k; }); flash = 0; await wait(500);
+      }
+      else if (e.t === 'cheers') { if (hooks.meter) hooks.meter(); banner('乾——杯——！', '#ffe27a', 56); e.list.forEach((id) => popIcon(V[id], 'ui/toast', 1300, 54)); await tween(1000, (k) => e.list.forEach((id, i) => { V[id].lift = Math.abs(Math.sin(k * 10 + i)) * 14; })); e.list.forEach((id) => { V[id].lift = 0; }); say(e.u, e.ok ? '魯肅：我、我幫你喝⋯⋯嗝！' : '關某⋯⋯自己喝。'); await wait(1000); }
+      else if (e.t === 'thaw') { ice = false; if (hooks.meter) hooks.meter(); banner('冰融化了', '#cfe9ff', 32); await wait(500); }
+      else if (e.t === 'siesta') {
+        omen = null; if (hooks.meter) hooks.meter(); banner(e.up.length ? '午睡時間！沒吃便當的都睡著了' : '午睡時間！誰都沒搶到便當，一起睡', '#cfe9ff', 38); const l = e.list.map((id) => V[id]); l.forEach((v) => popIcon(v, 'ui/sleep', 1900, 52)); e.up.forEach((id) => floatText(V[id], '吃飽了，不睏！', '#8cf07a', 24)); if (l[0]) say(l[0].id, '呼嚕⋯⋯再五分鐘⋯⋯');
+        await tween(1700, (k) => l.forEach((v, i) => { v.spin = Math.sin(k * Math.PI) * (i % 2 ? 0.45 : -0.45); })); l.forEach((v) => { v.spin = 0; }); await wait(250);
+      }
       else if (e.t === 'eat') { tiles[Math.round(u.y)][Math.round(u.x)].box = false; u.hp = e.hp; hpNow(u); popIcon(u, 'bento0', 1200, 58); say(e.u, any(EAT_SAY)); floatText(u, e.amt ? '+' + e.amt : '好飽', '#8cf07a', 32, 250); await tween(900, (k) => { u.scale = 1 + Math.abs(Math.sin(k * 16)) * 0.1; }); u.scale = 1; await wait(250); }
       else if (e.t === 'crave') { say(e.u, any(CRAVE_SAY)); popIcon(u, 'bento0', 1300, 58); await tween(650, (k) => { u.lift = Math.abs(Math.sin(k * 12)) * 20; }); u.lift = 0; }
       else if (e.t === 'slip') { floatText(u, '手滑了！', '#ff8a70', 32, 200, 40); await tween(500, (k) => { u.ox = Math.sin(k * 22) * 13; }); u.ox = 0; }
@@ -455,13 +505,14 @@
     return ({ id: u.id, guise: !!u.guise, k: u.k, side: u.side, x: u.x, y: u.y, z: S.tiles[u.y][u.x].h, face: u.face, hp: u.hp, max: u.max, leader: u.leader, boss: u.boss, skin: u.shed ? 'caobare' : '', robe: !!u.robe, hid: !!u.hid, hoarse: !!u.hoarse, load: (u.load || [0, 0]).slice(), turned: !!u.turned, carry: u.carry || '', hot: !!u.hot, hay: !!u.hay, mad: KC.engine.isMad(u), up: KC.engine.riding(u) ? u.up : null, held: S.units.some((o) => o.hold === u.id), cry: !!u.cry, fury: !!u.fury, brace: !!u.brace, tied: !!u.tied, locked: !!u.locked, stuck: u.trap ? '拉我上去！' : '', fade: 0, pose: 0, lift: 0, ox: 0, spin: 0, scale: 1, gone: u.hp <= 0 || !!u.safe });
   }
   async function setup(state, dark, step) {
-    S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; auto = true; panX = panY = toX = toY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles));
+    S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; auto = true; panX = panY = toX = toY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles)); weird();
     V = S.units.map(view);
     const c = cast(stg(), tiles, V), keep = new Set([...c.first, ...c.rest]); for (const n in img) if (!keep.has(n)) { delete img[n]; delete coming[n]; } // 上一關的圖放掉，平板才不會越玩越卡
     await load(c.first, { step }); load(c.rest); resize();
   }
   // 動畫中途出錯時，把畫面直接對齊規則狀態，讓戰鬥能接著打
-  function sync() { V = S.units.map(view); tiles = JSON.parse(JSON.stringify(S.tiles)); loose = null; active = S.active; routed = [0, 1].map((s) => KC.engine.broken(S, s)); wet = !!S.doused; }
+  function weird() { omen = S.odd ? toSet(S.odd.tiles) : null; itchy = S.odd && S.odd.u !== undefined ? S.odd.u : null; ice = !!S.ice; flock = null; }
+  function sync() { weird(); V = S.units.map(view); tiles = JSON.parse(JSON.stringify(S.tiles)); loose = null; active = S.active; routed = [0, 1].map((s) => KC.engine.broken(S, s)); wet = !!S.doused; }
   // 放大時把鏡頭帶到輪到的角色
   function focus(u) { if (zoom <= 1) { toX = toY = 0; return; } const c = camera(), p = pos(u.x, u.y); [toX, toY] = bound(cv.width / 2 + panX - (p.x * c.s + c.x), (cv.height + inset) / 2 + panY - (p.y * c.s + c.y)); }
   function reveal(u) { if (zoom <= 1) return; const c = camera(), p = pos(u.x, u.y), x = p.x * c.s + c.x + toX - panX, y = p.y * c.s + c.y + toY - panY, m = 34 * (inset ? inset / 74 : 1); if (x < m || x > cv.width - m || y < inset + m || y > cv.height - m) focus(u); } // 出事的人不在畫面裡，鏡頭跟過去

@@ -380,6 +380,23 @@
     yanyan: ['脖子閃到了！'], dummy: ['（稻草掉了）'], ganning: ['鈴鐺纏到腳了！'], sunquan: ['傘被風吹翻了！'], wubing: ['我想回家！'], fazheng: ['紅的⋯⋯白的⋯⋯拿反了！', '眼睛太小，沒看清楚！'], xiahouyuan: ['煞不住！'], pangde: ['棺材蓋掉了！'], yujin: ['違反規定了！'],
     guanping: ['腳步亂了！', '再來一次！'], guanold: ['⋯⋯手沒力氣了。', '⋯⋯舊傷又疼了。'], lvmeng: ['失算了。'], luxun: ['火滅了！'], liuold: ['眼淚把火澆熄了！', '袍子太長，踩到了！'],
   };
+  // 天降怪事：每三輪一件，前一輪先預告。要新增怪事，這裡加一筆，效果寫在 engine.js 的 ODDLY
+  const ODD = {
+    bento: { name: '便當雨', icon: 'bento0', soon: '抬頭看！三個便當要掉下來了', text: '記好發亮的三格，下一輪便當會掉在那裡。連敵人都會丟下戰鬥跑去搶！' },
+    goose: { name: '鵝群衝鋒', icon: 'goose0', soon: '嘎嘎嘎！鵝群要衝過來了', text: '下一輪，一群鵝會衝過發亮的那一排，把人撞歪。快讓自己人閃開，把敵人留在路上！' },
+    ice: { name: '地板結冰', icon: 'ui/topple', soon: '好冷！地板快要結冰了', text: '下一輪整輪地板都會結冰，連普通攻擊都能把人打滑出去，一路滑到撞上東西。自己人也會滑，先想好站哪裡！' },
+    nap: { name: '全軍午睡', icon: 'ui/sleep', soon: '快搶便當！沒吃飽的會睡著', text: '下一輪大家要睡午覺，少一回合。只有在那之前吃到便當的人不會睡。地上剛多了兩個便當，敵人也會來搶！' },
+    // 不准打架的關卡：每關一件，不傷人，但跟那一關的玩法有關
+    gale: { name: '大風吹', icon: 'ui/wind', soon: '大風吹！吹什麼？吹每一個人！', text: '下一輪，場上每個人的位置會全部大風吹，跟別人換位子。擋路的可能被吹走，也可能又吹回來。能射戟就趕快射！' },
+    call: { name: '英雄點名', icon: 'ui/doubt', soon: '曹操要點名了！離他最近的人小心', text: '下一輪，曹操會伸手指著離他最近的人說：「你就是英雄！」指到劉備，疑心加 2；指到別人，疑心減 1。快派關羽、張飛站到曹操旁邊，一樣近的話，他會先指別人！' },
+    sneeze: { name: '打噴嚏', icon: 'ui/noise', soon: '{n}鼻子好癢⋯⋯', text: '頭上有驚嘆號的人，下一輪會打一個超大的噴嚏。人還在茅廬三格內（發亮的地方），吵鬧就加 2。快叫他跑遠一點再打！' },
+    chill: { name: '冷笑話', icon: 'ui/face', soon: '有人想講冷笑話⋯⋯不要站在一起！', text: '下一輪有人會講冷笑話。兩格內有別人的人，都會冷到少一回合；自己站遠一點的人聽不到。敵人擠在一起時最好笑！' },
+    photo: { name: '全家福', icon: 'ui/court', soon: '丈母娘說：來，大家合照！', text: '下一輪，發亮的地方站著的人，都會被吳國太拉到身邊合照。拿刀的侍女被拉過去，當場就會挨罵！劉備一起入鏡，好感加 1。' },
+    cheers: { name: '全場乾杯', icon: 'ui/toast', soon: '東吳的人都舉起酒杯了！', text: '下一輪全場一起敬關羽。牽著魯肅，魯肅會幫忙擋酒，醉意減 1；沒牽著就得自己喝，醉意加 2。快去牽手！' },
+  };
+  const NO_ODD = { xiaoyao: ['goose', 'ice'], huarong: ['goose', 'ice'] }; // 孫權會被撞過橋、關羽會被撞離路口
+  const OWN_ODD = { yuanmen: ['gale', 'bento'], zhujiu: ['call', 'bento'], maolu: ['sneeze', 'bento'], shezhan: ['chill', 'bento'], ganlu: ['photo', 'bento'], dandao: ['cheers', 'bento'] }; // 照順序輪流
+  const oddsOf = (id) => { const st = STAGES.find((s) => s.id === id); return OWN_ODD[id] ? OWN_ODD[id].slice() : st.peace || st.solemn || st.river ? [] : ['bento', 'goose', 'ice', 'nap'].filter((k) => !(NO_ODD[id] || []).includes(k)); };
   const LESSONS = {
     lift: { name: '搬起來砸', icon: 'ui/lift', text: '站在樹、巨石、乾草旁邊，按「搬」舉起來，再扔出去砸人。石頭往低處丟還會滾。' },
     box: { name: '便當', icon: 'bento0', text: '走上去就吃掉，回 25 體力。也能搬起來丟：丟給隊友吃，或丟在地上，引誘五步內的小兵來搶。' },
@@ -387,6 +404,7 @@
     foelift: { name: '敵人也會搬', icon: 'lift-bandit0', text: '敵人會搬石頭砸你，但是常常手滑，砸到自己的主將。' },
     taunt: { name: '罵陣', icon: 'ui/taunt', text: '看綽號找痛處，三句挑一句開罵。罵中了，他就氣得直直衝過來。小心，敵人也會回嘴！' },
     stack: { name: '疊羅漢', icon: 'ui/stack', text: '劉關張站在一起時，按「疊」踩上隊友的肩膀。疊越高，打得越痛、動得越快。呂布太驕傲，沒疊羅漢打他，傷害只有一半！被絕招掃到就會垮。' },
+    odd: { name: '天降怪事', icon: 'goose0', text: '打到一半，天上會掉便當、鵝群會衝過戰場、地板會結冰⋯⋯每三輪一件怪事，前一輪會先預告，看準了就能拿來整敵人！' },
     charm: { local: true, name: '離間', icon: 'ui/charm', text: '貂蟬的絕招會讓敵人吃醋，馬上去打自己人，被打的人還會打回去。趁董卓和呂布靠近時眨眼，最划算！' },
     bluff: { local: true, name: '騙路', icon: 'ui/bluff', text: '沒人認得出曹操！對四格內的敵人按「騙」，挑一句像真的話，他就會跑錯方向兩回合。每個敵人只會上當一次。' },
     peace: { local: true, name: '不准打架', icon: 'ui/peace', text: '這一關誰都不會受傷。「推」把人推開一格，也可以搬、丟、罵、放絕招。把呂布到畫戟之間清空，再讓呂布站上草墊「射戟」。' },
@@ -455,7 +473,7 @@
       intro: [['storyteller', '十八路諸侯討董卓，連吃飯都要排隊，打仗更是。'], ['yuanshao', '華雄都打飛了，還有誰要出場？'], ['lvbu', '我。等我一下，羽毛還沒梳好。'], ['lvbu', '一個一個來。單挑，我從沒輸過。'],
         ['zhangfei', '俺一個人打不贏！二哥，你也打不贏！'], ['guanyu', '三弟，小聲點，敵人都聽見了。'], ['liubei', '結拜時說過，有難同當，有肩膀⋯⋯同踩！'], ['zhangfei', '大哥，你踩到俺的臉了！']],
       outro: [['lvbu', '哼，今天風太大，髮型不對。改天再打！'], ['redhare', '（用鼻子噴氣，表示同意。）'], ['liubei', '贏了！備感動得⋯⋯站不穩了。'], ['guanyu', '大哥，先從關某頭上下來。']] },
-    { id: 'fengyi', vol: 1, novel: '小說裡，王允用貂蟬離間董卓和呂布，董卓在鳳儀亭撞見兩人，氣得搶過畫戟丟向呂布。', chapter: '第八回', name: '鳳儀亭', goal: '打飛董卓', win: 'foe', foe: 'dongzhuo', leader: 'diaochan', wind: 0, scene: 'scenes1_1', teach: ['charm'], box: [[2, 7], [9, 7]],
+    { id: 'fengyi', vol: 1, novel: '小說裡，王允用貂蟬離間董卓和呂布，董卓在鳳儀亭撞見兩人，氣得搶過畫戟丟向呂布。', chapter: '第八回', name: '鳳儀亭', goal: '打飛董卓', win: 'foe', foe: 'dongzhuo', leader: 'diaochan', wind: 0, scene: 'scenes1_1', teach: ['charm', 'odd'], box: [[2, 7], [9, 7]],
       map: ['2B2g2g2c2g2g2g2g2c2g2g2B', '2g2c1g1g1g1g1g1g1g1g2c2g', '2g1g1g0w0w0w0w0w0w1g1g2g', '1B1g1g0w1d2P1d0w0w1g1g1B', '1g1g1d1d1d1d1d1d1d1d1g1g',
         '1g1g1d0w0w1d0w0w0w1d1g1g', '1g1B1d1g1g1d1g1g1g1d1B1g', '1g1g1d1d1d1d1d1d1d1d1g1g', '1c1g1g1g1y1d1y1g1g1g1r1c', '2g1g1g1g1g1d1g1g1g1g1g2g'],
       units: [['diaochan', 0, 5, 8], ['wangyun', 0, 4, 9], ['spear', 0, 4, 7], ['archer', 0, 6, 9],
@@ -762,5 +780,5 @@
   const face = (k) => { const [s, i] = FACE[k] || EXTRA[k].slice(1); return `assets/faces${s + 1}_${i}.webp`; };
   const nameOf = (k) => (CLASSES[k] ? CLASSES[k].name : EXTRA[k][0]);
   const VOLS = ['菜鳥出道', '到處寄人籬下', '赤壁大亂鬥', '三分天下', '孔明很忙'];
-  KC.data = { PASSIVE, SOLEMN, linesOf, VOLS, DEBATE, TALK, BLUFF, OOPS, LESSONS, rulesOf, BOX, SORE, TAUNT, LIFT, TOSS, CLASSES, TERRAIN, STAGES, face, nameOf, DIRS: [[1, 0], [0, 1], [-1, 0], [0, -1]], DIR_NAMES: ['東', '南', '西', '北'] };
+  KC.data = { ODD, oddsOf, PASSIVE, SOLEMN, linesOf, VOLS, DEBATE, TALK, BLUFF, OOPS, LESSONS, rulesOf, BOX, SORE, TAUNT, LIFT, TOSS, CLASSES, TERRAIN, STAGES, face, nameOf, DIRS: [[1, 0], [0, 1], [-1, 0], [0, -1]], DIR_NAMES: ['東', '南', '西', '北'] };
 })();

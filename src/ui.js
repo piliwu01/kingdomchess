@@ -1,5 +1,5 @@
 (function () {
-  const KC = globalThis.KC, { PASSIVE, VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai, Snd = KC.sound;
+  const KC = globalThis.KC, { ODD, PASSIVE, VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai, Snd = KC.sound;
   const $ = (s) => document.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const A = KC.account, store = { get(k) { try { return JSON.parse(localStorage.getItem(A.at(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(A.at(k), JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } A.changed(k); }, del(k) { try { localStorage.removeItem(A.at(k)); } catch { /* 同上 */ } A.changed(k); } };
   const ic = (n, c = '') => `<img class="ic ${c}" src="assets/ui/${n}.webp" alt="">`;
@@ -75,7 +75,7 @@
   function goal() {
     const st = stage(), S = G.S, one = (side, icon) => { const bad = E.broken(S, side), h = S.units.find((u) => (side ? u.boss : u.leader)); if (!h) return ''; return `<span class="${bad ? 'bad' : ''}">${ic(bad ? 'panic' : icon)}${side ? h.name : CLASSES[h.k].name}${bad ? '大亂' : ''}</span>`; };
     const left = (k) => S.tiles.flat().filter((t) => t.k === k).length, next_ = st.thunder ? st.thunder - (S.round % st.thunder) : 0;
-    const more = [!st.win && !S.peace ? `敵人剩 ${E.alive(S, 1).filter((u) => u.mode !== 'kin' && !E.isDummy(u)).length} 人` : '', S.flood ? `水位 ${S.flood}` : '', st.win === 'burn' ? `糧倉剩 ${left('L')} 座` : '', st.locks ? `還有 ${left('K')} 道門` : '', st.win === 'leap' ? `馬兒心情 ${S.spur}／${E.NEED}` : '', S.ferry ? (S.round < S.ferry.round ? `渡船再 ${S.ferry.round - S.round} 輪靠岸` : '渡船到了，快上船！') : '', st.win === 'fleet' && S.cheer >= S.top ? '東風來了，去江邊放火船！' : '', st.shed && S.units.find((u) => u.leader).hid ? '敵人找不到曹操' : '', st.save ? `已離開 ${S.saved}／${S.need} 人` : '', st.flee ? runs() : '', st.grip ? (S.units.find((u) => u.leader).hold != null ? '牽著魯肅' : '還沒牽到魯肅') : '', S.raft ? '敵營泡在水裡' : '', st.maze ? '每輪石頭都會換位' : '', st.stars ? `亮著 ${E.lampsOn(S)} 盞，少於 ${st.stars} 盞就輸` : '', st.seven && S.units.find((u) => u.boss).tied ? '抓到了，快去鬆綁' : '', st.dare ? (S.units.some((u) => u.k === 'hanson' && u.hp > 0) ? `韓家兒子剩 ${S.units.filter((u) => u.k === 'hanson' && u.hp > 0).length} 個` : '只剩韓德了') : '', st.valley ? (S.doused ? '下雨了，火熄了' : S.lit ? '山谷著火了' : E.inValley(S, S.units.find((u) => u.boss)) ? '他進山谷了，快點引線' : '他還在山谷外') : '', next_ ? (next_ === 1 ? '這輪結束就打雷！' : `再 ${next_} 輪打雷`) : ''].filter(Boolean).map((t) => `（${t}）`).join('');
+    const more = [S.odd ? `下一輪：${ODD[S.odd.k].name}` : '', S.ice ? '地板結冰，一打就滑' : '', !st.win && !S.peace ? `敵人剩 ${E.alive(S, 1).filter((u) => u.mode !== 'kin' && !E.isDummy(u)).length} 人` : '', S.flood ? `水位 ${S.flood}` : '', st.win === 'burn' ? `糧倉剩 ${left('L')} 座` : '', st.locks ? `還有 ${left('K')} 道門` : '', st.win === 'leap' ? `馬兒心情 ${S.spur}／${E.NEED}` : '', S.ferry ? (S.round < S.ferry.round ? `渡船再 ${S.ferry.round - S.round} 輪靠岸` : '渡船到了，快上船！') : '', st.win === 'fleet' && S.cheer >= S.top ? '東風來了，去江邊放火船！' : '', st.shed && S.units.find((u) => u.leader).hid ? '敵人找不到曹操' : '', st.save ? `已離開 ${S.saved}／${S.need} 人` : '', st.flee ? runs() : '', st.grip ? (S.units.find((u) => u.leader).hold != null ? '牽著魯肅' : '還沒牽到魯肅') : '', S.raft ? '敵營泡在水裡' : '', st.maze ? '每輪石頭都會換位' : '', st.stars ? `亮著 ${E.lampsOn(S)} 盞，少於 ${st.stars} 盞就輸` : '', st.seven && S.units.find((u) => u.boss).tied ? '抓到了，快去鬆綁' : '', st.dare ? (S.units.some((u) => u.k === 'hanson' && u.hp > 0) ? `韓家兒子剩 ${S.units.filter((u) => u.k === 'hanson' && u.hp > 0).length} 個` : '只剩韓德了') : '', st.valley ? (S.doused ? '下雨了，火熄了' : S.lit ? '山谷著火了' : E.inValley(S, S.units.find((u) => u.boss)) ? '他進山谷了，快點引線' : '他還在山谷外') : '', next_ ? (next_ === 1 ? '這輪結束就打雷！' : `再 ${next_} 輪打雷`) : ''].filter(Boolean).map((t) => `（${t}）`).join('');
     const good = st.cheer ? `<span class="meter good">${st.cheer.name}<i><em style="width:${(S.cheer / S.top) * 100}%"></em></i>${S.cheer}／${S.top}</span>` : '';
     const bar = good + (st.meter ? `<span class="meter${S.meter >= S.full * 0.6 ? ' hot' : ''}">${st.meter.name}<i><em style="width:${(S.meter / S.full) * 100}%"></em></i>${S.meter}／${S.full}</span>` : '');
     $('#goal').innerHTML = `<b>${st.goal}${st.limit ? `（第 ${Math.min(G.S.round, G.S.limit)}／${G.S.limit} 輪）` : ''}${more}</b>${bar}${one(0, 'leader')}${(st.peace && st.meter) || st.talk ? '' : one(1, 'boss')}`;
@@ -180,7 +180,7 @@
     const token = run; if (G.S.over) return finish(); mode = null; target = null; shown = me().id; announce(); render();
     if (human()) return;
     await wait(420); if (token !== run) return;
-    for (const a of AI.plan(G.S)) { if (!(await act(a)) || token !== run) return; renderOrder(); if (G.S.over) return finish(); }
+    for (const a of AI.plan(G.S)) { if (!(await act(a))) { if (token !== run || busy || a.type === 'end' || !(await act({ type: 'end' }))) return; break; } if (token !== run) return; /* 電腦想做的事做不到就直接結束回合，不能卡住 */ renderOrder(); if (G.S.over) return finish(); }
     next();
   }
   function announce() { // 不等待，不影響節奏
@@ -214,6 +214,11 @@
   const perk = (k) => { const t = CLASSES[k].trait; return t ? { name: t.name, ...PASSIVE[t.fx] } : null; };
   const hint = (l) => (l.length ? `<small class="perk">${l.join('・')}</small>` : '');
   async function firstTrait(u, fx) { const key = 'trait-' + fx, old = store.get(LEARNED) || [], P = perk(u.k); if (!P || old.includes(key)) return; store.set(LEARNED, [...old, key]); tip(`${G.S.units[u.id].name}的被動「${P.name}」：${P.text}`, 3600); await wait(2000); }
+  // 天降怪事：每一種第一次預告時，先停下來說清楚
+  async function firstOdd(k) {
+    const key = 'odd-' + k, old = store.get(LEARNED) || [], o = ODD[k]; if (old.includes(key)) return;
+    await ask(`<h2>天降怪事</h2><div class="lesson"><div><img src="assets/${o.icon}.webp" alt=""><p><strong>${o.name}</strong>${o.text}</p></div></div><div><button class="go" data-v="1">知道了</button></div>`); store.set(LEARNED, [...(store.get(LEARNED) || []), key]);
+  }
   const thing = (p) => { const t = E.tile(G.S, p.x, p.y); return t.box ? LIFT.box : LIFT[t.k]; };
   // 答題模式：預測先當作答對（含連對加成），另外註明答錯會怎樣
   const edge = (d, v, right = true) => (G.quiz && v.side !== me().side ? E.scale(d, E.forceOf(G.S, me().side, right)) : d);
@@ -459,5 +464,5 @@
   $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
-  F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
+  F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, odd: firstOdd, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); menu(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
 })();

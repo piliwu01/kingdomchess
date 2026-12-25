@@ -433,3 +433,48 @@ test('每一關都有配樂，用到的音樂與音效檔都在', () => {
   for (const k of ['title', 'talk', 'quiz', 'win', 'lose', 'chapter', ...KC.data.STAGES.map(KC.sound.trackOf)]) { const r = KC.tracks[k]; assert(r && has('music/' + k), k); assert(r.once || (r.from > 0 && r.to - r.from > 40), k); }
   for (const k of KC.sound.names) assert(has('sfx/' + k), k); for (const s of KC.data.STAGES) if (s.solemn) assert.equal(KC.sound.trackOf(s), 'solemn');
 });
+// ---- 天降怪事 ----
+const oddly = (k, stage = 'fengyi') => { const S = E.create(stage, 3, true, D.rulesOf(stage)); S.round = 2; S.clock = 99; S.odd = { k, at: 3, tiles: [] }; return S; };
+const strike3 = (S) => { const ev = []; for (let i = 0; i < 60 && S.round < 3; i++) ev.push(...E.act(S, { type: 'end' })); return ev; };
+test('天降怪事：第五關起才有，不准打架與肅穆的關卡沒有；前一輪預告，下一輪發生', () => {
+  assert(!D.rulesOf('hulao').includes('odd') && D.rulesOf('fengyi').includes('odd') && D.rulesOf('bowang').includes('odd'));
+  for (const id of ['kongcheng', 'maicheng', 'wuzhang', 'caochuan']) assert.equal(D.oddsOf(id).length, 0); assert(!D.oddsOf('xiaoyao').includes('goose'));
+  for (const [id, some] of [['hulao', false], ['bowang', true], ['maicheng', false]]) {
+    const S = E.create(id, 3, true, D.rulesOf(id)), seen = []; for (let i = 0; i < 300 && !S.over && S.round < 10; i++) { S.units.forEach((u) => { if (u.hp > 0) u.hp = u.max; }); if (S.meter) S.meter = 0; E.act(S, { type: 'end' }).forEach((e) => { if (e.t === 'omen') seen.push([S.round, e.k]); }); }
+    assert.equal(seen.length > 0, some, id); if (some) { assert.equal(seen.length, 3); assert.equal(new Set(seen.map((s) => s[1])).size, 3); }
+  }
+});
+test('便當雨：掉在預告的格子，站在那裡的人直接吃掉，小兵全都來搶', () => {
+  const S = oddly('bento'), u = by(S, 'diaochan'); u.hp = 20; S.odd.tiles = [{ x: u.x, y: u.y }]; const ev = strike3(S); assert(ev.some((e) => e.t === 'manna') && ev.some((e) => e.t === 'eat' && e.u === u.id)); assert(u.ate);
+});
+test('鵝群：一排人都被撞歪，自己人至少留 1 體力', () => {
+  const S = oddly('goose'), u = by(S, 'diaochan'), at = [u.x, u.y]; u.hp = 1; S.odd.tiles = Array.from({ length: S.w }, (_, x) => ({ x, y: u.y })); const ev = strike3(S);
+  assert(ev.some((e) => e.t === 'stampede')); assert(ev.some((e) => e.t === 'push' && e.u === u.id) && u.y !== at[1]); assert(u.hp >= 1); const l = E.alive(S).map((v) => v.x + ',' + v.y); assert.equal(new Set(l).size, l.length);
+});
+test('結冰：普通攻擊把人打滑出去，一直滑到撞上東西，下一輪就融化', () => {
+  const run = (ice) => { const [S, u] = ready('guanyu', 5, 7), v = by(S, 'bandit'); S.units.forEach((o) => { if (o !== u && o !== v) o.hp = 0; }); S.tiles[7].forEach((t) => { t.k = 'g'; t.h = 2; }); u.x = 0; v.x = 1; v.y = 7; v.hp = v.max = 500; S.ice = ice; E.act(S, { type: 'attack', x: 1, y: 7, right: true }); return [S, v.x]; };
+  assert.equal(run(0)[1], 1); const [S, x] = run(1); assert.equal(x, S.w - 1); const T = oddly('ice'); assert(strike3(T).some((e) => e.t === 'freeze')); assert.equal(T.ice, 3); let thaw = false; for (let i = 0; i < 80 && !T.over && T.round < 4; i++) thaw = E.act(T, { type: 'end' }).some((e) => e.t === 'thaw'); assert(thaw && !T.ice);
+});
+test('午睡：沒吃便當的少一回合，吃過的照常', () => {
+  const S = oddly('nap'), u = by(S, 'diaochan'); u.ate = true; const e = strike3(S).find((o) => o.t === 'siesta'); assert(e.up.includes(u.id) && !e.list.includes(u.id) && e.list.length > 1); assert(e.list.every((id) => S.units[id].ct < u.ct + 100)); assert.equal(S.active, u.id);
+});
+// ---- 不准打架那六關的怪事 ----
+const quiet = (id, k, set) => { const S = E.create(id, 3, true, D.rulesOf(id)); S.round = 2; S.clock = 99; S.odd = { k, at: 3, tiles: [] }; S.units.forEach((u) => { u.ct = 0; }); const before = S.units.map((u) => u.hp); set(S); const ev = strike3(S); assert(S.units.every((u, i) => i >= before.length || u.hp >= before[i] || u.hp === 0 && ev.some((e) => e.t === 'scold' && e.u === u.id)), id + ' 不該傷人'); return [S, ev, (t) => ev.find((e) => e.t === t)]; };
+test('不准打架的六關各有自己的怪事，和便當雨輪流', () => {
+  for (const [id, own] of [['yuanmen', 'gale'], ['zhujiu', 'call'], ['maolu', 'sneeze'], ['shezhan', 'chill'], ['ganlu', 'photo'], ['dandao', 'cheers']]) {
+    const S = E.create(id, 3, true, D.rulesOf(id)), seen = []; for (let i = 0; i < 300 && !S.over && seen.length < 2; i++) { S.units.forEach((u) => { if (u.hp > 0) u.hp = u.max; }); if (S.meter) S.meter = 0; E.act(S, { type: 'end' }).forEach((e) => { if (e.t === 'omen') seen.push(e.k); }); } assert.deepEqual(seen, [own, 'bento'], id);
+  }
+});
+test('大風吹：每個人都換位子，不重疊', () => { let at; const [S, , f] = quiet('yuanmen', 'gale', (T) => { at = T.units.map((u) => u.x + ',' + u.y); }), l = f('gale').list; assert.equal(l.length, S.units.length); assert(l.every((q) => q.x + ',' + q.y !== at[q.u])); assert.deepEqual(l.map((q) => q.x + ',' + q.y).sort(), at.sort()); });
+test('英雄點名：最近的是劉備就加疑心，一樣近時先指別人', () => {
+  const run = (near) => quiet('zhujiu', 'call', (S) => { S.meter = 4; const c = by(S, 'caocao'), l = by(S, 'liubei'), z = by(S, 'zhangfei'); c.x = 5; c.y = 6; l.x = 5; l.y = 7; z.x = near ? 6 : 10; z.y = near ? 6 : 8; })[1]; const n = (ev) => ev.find((e) => e.t === 'meter' && /點名|不是劉備/.test(e.why)).n, hit = (ev) => ev.find((e) => e.t === 'call').hit; assert.equal(hit(run(false)), true); assert.equal(n(run(false)), 2); assert.equal(hit(run(true)), false); assert.equal(n(run(true)), -1);
+});
+test('打噴嚏：離茅廬三格內才會吵到', () => { const run = (y) => quiet('maolu', 'sneeze', (S) => { const g = by(S, 'guanyu'); S.odd.u = g.id; g.x = 5; g.y = y; })[2]; assert.equal(run(3)('meter').n, 2); assert(run(8)('sneeze') && !run(8)('meter')); });
+test('冷笑話：兩格內有人就少一回合', () => { const e = quiet('shezhan', 'chill', (S) => { const l = by(S, 'lusu'); l.x = 10; l.y = 8; const k = by(S, 'kongming'); k.x = 1; k.y = 8; })[2]('chill'); assert(!e.list.includes(0) && !e.list.includes(1) && e.list.length >= 2); });
+test('全家福：拿刀的侍女被拉過去就挨罵，劉備入鏡加好感', () => { const [S, , f] = quiet('ganlu', 'photo', (T) => { const m = by(T, 'maid'), l = by(T, 'liubei'); m.x = 5; m.y = 7; l.x = 6; l.y = 6; }); assert(f('photo').list.length >= 2 && f('scold')); assert(S.cheer >= 2); const l = E.alive(S).map((v) => v.x + ',' + v.y); assert.equal(new Set(l).size, l.length); });
+test('全場乾杯：牽著魯肅有人擋酒，沒牽著醉意加 2', () => { const run = (hold) => quiet('dandao', 'cheers', (S) => { S.meter = 5; if (hold) { const g = by(S, 'guanyu'), v = by(S, 'lusu'); g.hold = v.id; g.grasp = 3; v.up = g.id; v.x = g.x; v.y = g.y; } })[2]('meter').n; assert.equal(run(false), 2); assert.equal(run(true), -1); });
+test('抓狂的對象踩在別人肩膀上，也打得到（會打在下面那個人身上）', () => {
+  const S = E.create('xiapi', 3), g = by(S, 'guanyu'), l = by(S, 'liubei'), s = by(S, 'soldier'); S.units.forEach((u) => { if (![g, l, s].includes(u) && !u.boss) u.hp = 0; });
+  const spot = S.tiles.flatMap((r, y) => r.map((t, x) => ({ x, y }))).find((p) => [0, 1].every((d) => { const t = E.tile(S, p.x + d, p.y); return t && 'gd'.includes(t.k) && t.h === S.tiles[p.y][p.x].h; })); Object.assign(g, spot); Object.assign(l, { x: spot.x, y: spot.y, up: g.id }); g.tower = [l.id]; Object.assign(s, { x: spot.x + 1, y: spot.y, side: 0, mad: l.id, feud: true }); S.active = s.id; S.moved = S.acted = false;
+  const plan = ai.plan(S); assert(plan.some((a) => a.type === 'attack')); plan.forEach((a) => { if (!S.over) E.act(S, a); });
+});

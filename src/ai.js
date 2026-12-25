@@ -20,7 +20,8 @@
   }
   // 聞到五步內的便當就走過去，其他事都不管
   function lunch(S, u) {
-    if (!(E.cls(u).greedy || (stageOf(S).hungry || []).includes(u.k)) || u.lost || u.side !== 1 || u.carry) return null;
+    const feast = S.feast >= S.round && !u.boss && u.mode !== 'guard' && u.mode !== 'kin'; // 天降便當：小兵全都忍不住
+    if (!(feast || E.cls(u).greedy || (stageOf(S).hungry || []).includes(u.k)) || u.lost || u.side !== 1 || u.carry) return null;
     const l = E.reach(S, u, BOX.smell).filter((p) => p.cost > 0 && E.tile(S, p.x, p.y).box).sort((a, b) => a.cost - b.cost)[0]; if (!l) return null;
     const ok = E.reach(S, u); let n = l; while (n && !ok.some((p) => p.x === n.x && p.y === n.y)) n = n.from; return n && n.cost > 0 ? { x: n.x, y: n.y } : null;
   }
