@@ -68,7 +68,7 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 #load{position:absolute;z-index:3;left:50%;top:44%;transform:translate(-50%,-50%);padding:12px 54px;background:url(assets/ui/f-ribbon.webp) center/100% 100%;font:700 24px/1.3 var(--brush);white-space:nowrap}
 /* 提示別蓋到行動順序、工具鈕與目標列 */
 @media(min-width:761px) and (max-width:960px){#tip{left:50%;top:128px}}
-@media(min-width:961px) and (max-width:1180px){#tip{left:calc(50% + 70px);max-width:calc(100% - 674px)}}
+@media(min-width:961px) and (max-width:1180px){#tip{left:calc(50% + 43px);max-width:calc(100% - 728px)}}
 @media(max-width:760px){#tip{top:128px}}
 /* 聲音 */
 .mute{position:relative}.muted .mute .ic{filter:grayscale(1);opacity:.6}.muted .mute:after{content:"";position:absolute;left:24px;bottom:4px;width:18px;height:18px;background:url(assets/ui/cancel.webp) center/contain no-repeat;pointer-events:none}.muted #so:after{left:auto;right:1px}
