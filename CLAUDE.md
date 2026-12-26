@@ -199,9 +199,9 @@ KC.fast(30); KC.runAll(32, 36, 0.75);
 
 | 日期 | 摘要 |
 |---|---|
-| 2026-12-26 | 五卷選關都改成行軍地圖，取代按鈕：八個地點沿路排列，各卷三位人物站在下一關，打贏會走過去、散霧、插旗，可點鵝、大樹和小人；麥城、火燒連營、五丈原路上不說笑話（`src/map.js`、`src/ui.js`、`style.css`）。Codex 畫了十張地圖（`map1`–`map5` 橫圖、加 `t` 是直圖）與雲霧、旗子、站牌（`icons23`）。未部署 |
-| 2026-12-26 | 依老師要求，主圖獨立成登入畫面（`src/ui.js` 的 `cover`），選關畫面改用漸層背景、不再疊在主圖上；登入成功直接進選關，選關頁按「封面」可回來（`style.css`、`tests/autoplay.js`、`tests/peek.js`）。未部署 |
-| 2026-12-26 | 加入錦囊卡：20 張卡、抽卡與碎片、開打前選一張、答對才發動，進度跟著帳號（`src/cards.js`、`src/engine.js`、`src/field.js`、`src/pages.js`、`src/ui.js`、`src/ai.js`、`src/account.js`、`server/worker.js`）。Codex 畫了 24 張圖（`cards1`–`cards4`）。未部署 |
+| 2026-12-26 | 五卷選關都改成行軍地圖，取代按鈕：八個地點沿路排列，各卷三位人物站在下一關，打贏會走過去、散霧、插旗，可點鵝、大樹和小人；麥城、火燒連營、五丈原路上不說笑話（`src/map.js`、`src/ui.js`、`style.css`）。Codex 畫了十張地圖（`map1`–`map5` 橫圖、加 `t` 是直圖）與雲霧、旗子、站牌（`icons23`）。已部署（遊戲提交 `db5b5f3`，版本 `690a0c5b-3e98-4cfb-846f-5a8ccdd4023e`） |
+| 2026-12-26 | 依老師要求，主圖獨立成登入畫面（`src/ui.js` 的 `cover`），選關畫面改用漸層背景、不再疊在主圖上；登入成功直接進選關，選關頁按「封面」可回來（`style.css`、`tests/autoplay.js`、`tests/peek.js`）。已部署（遊戲提交 `db5b5f3`，版本 `690a0c5b-3e98-4cfb-846f-5a8ccdd4023e`） |
+| 2026-12-26 | 加入錦囊卡：20 張卡、抽卡與碎片、開打前選一張、答對才發動，進度跟著帳號（`src/cards.js`、`src/engine.js`、`src/field.js`、`src/pages.js`、`src/ui.js`、`src/ai.js`、`src/account.js`、`server/worker.js`）。Codex 畫了 24 張圖（`cards1`–`cards4`）。已部署（遊戲提交 `db5b5f3`，版本 `690a0c5b-3e98-4cfb-846f-5a8ccdd4023e`） |
 | 2026-12-26 | 加入錯題本、每關三顆星、81 位角色的搞笑圖鑑，以及老師專用的全班狀況（`src/extras.js`、`src/album.js`、`src/pages.js`、`src/ui.js`、`src/questions.js`、`src/account.js`、`server/worker.js`）。Codex 畫了 6 個圖示（`icons22`）。已部署（遊戲提交 `6faf206`，版本 `b809f147-6169-42e4-95b7-c0380c0c39ed`） |
 | 2026-12-26 | Codex 補畫掃地老兵、木牛、晚年孔明、姜維，開放最後四關，五卷 40 關全部可玩（`art/raw/`、`assets/`、`src/sprites.js`、`src/data.js`）。順手修正 1024 寬畫面的提示框蓋到旋轉鈕（`style.css`）。已部署（遊戲提交 `fedcd20`，版本 `c86365a4-ae39-4539-9ab5-c811df6ca5e6`） |
 | 2026-12-25 | 前四關打贏後重玩也有天降怪事，第一次打維持單純；選單上打贏的前四關改標「重玩有怪事」（`data.js` 的 `rulesOf`、`ui.js`）。`tests/balance.js` 加環境變數 `AGAIN=1` 可模擬重玩。已部署（遊戲提交 `f01e9fd`，版本 `cf9d6903-aec0-4066-a296-1488cfcfdd12`） |
