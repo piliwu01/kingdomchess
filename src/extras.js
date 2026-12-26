@@ -19,9 +19,15 @@
   const SPARE = { fengyi: 1, xiapi: 1, tongguan: 2 }, LAMPS = 5, ASKED = 2; // SPARE：特別難保住全員的關卡，容許倒下幾人
   const KIND = { zhujiu: ['疑心不超過一半', (S) => S.meter * 2 <= S.full], maolu: ['吵鬧不超過一半', (S) => S.meter * 2 <= S.full], wuzhang: [`天亮時還有 ${LAMPS} 盞燈亮著`, (S) => KC.engine.lampsOn(S) >= LAMPS] };
   const goals = (id) => [SPARE[id] ? `最多 ${SPARE[id]} 人倒下` : '全員平安', '答對八成以上', KIND[id] ? KIND[id][0] : `${PAR[id]} 輪內過關`];
-  function stars(S, { right = 0, asked = 0 } = {}) {
-    if (S.winner !== 0) return 0; const id = S.stage, down = S.units.filter((u) => u.side === 0 && u.hp <= 0 && !KC.engine.isDummy(u)).length;
-    return (down <= (SPARE[id] || 0) ? 1 : 0) | (asked >= ASKED && right / asked >= 0.8 ? 2 : 0) | ((KIND[id] ? KIND[id][1](S) : S.round <= PAR[id]) ? 4 : 0);
+  function progress(S, { right = 0, asked = 0 } = {}) {
+    const id = S.stage, down = S.units.filter((u) => u.side === 0 && u.hp <= 0 && !KC.engine.isDummy(u)).length;
+    const mask = (down <= (SPARE[id] || 0) ? 1 : 0) | (asked >= ASKED && right / asked >= 0.8 ? 2 : 0) | ((KIND[id] ? KIND[id][1](S) : S.round <= PAR[id]) ? 4 : 0);
+    const need = Math.max(0, ASKED - asked, 4 * asked - 5 * right);
+    const accuracy = asked ? Math.floor(100 * right / asked) + '%' : '尚未答題';
+    const detail = [`倒下 ${down} 人`, `${right}／${asked} 題・${accuracy}`,
+      id === 'wuzhang' ? `亮著 ${KC.engine.lampsOn(S)} 盞` : KIND[id] ? `${S.meter}／${S.full}` : `第 ${S.round} 輪`];
+    return { mask, detail, need, accuracy };
   }
-  KC.extras = { LEARN, MAX, learned, note, due, mergeWrong, mergeStars, count, goals, stars };
+  function stars(S, quiz) { return S.winner === 0 ? progress(S, quiz).mask : 0; }
+  KC.extras = { progress, LEARN, MAX, learned, note, due, mergeWrong, mergeStars, count, goals, stars };
 })();

@@ -485,3 +485,16 @@ test('前四關第一次打沒有怪事，打贏後重玩才有', () => {
   }
   assert.deepEqual(D.rulesOf('bowang', true).sort(), D.rulesOf('bowang').sort());
 });
+
+test('試算普攻：題目加成與實際命中一致，不改動戰場或亂數', () => {
+  const [S, u, v] = duel('soldier', 'soldier');
+  S.streak = [2, 0];
+  const before = JSON.stringify(S);
+  for (const level of [0, 1, 2, -1]) {
+    const a = { type: 'attack', x: v.x, y: v.y, right: level >= 0, level: Math.max(0, level) };
+    const row = E.rehearse(S, a).list.find((h) => h.v === v);
+    const d = E.scale(E.predict(S, u, v).dmg, E.forceOf(S, 0, a.right, a.level));
+    assert.equal(row.hp, v.hp - d);
+    assert.equal(JSON.stringify(S), before);
+  }
+});

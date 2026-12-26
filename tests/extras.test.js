@@ -32,3 +32,25 @@ test('圖鑑：每位角色都有介紹，打贏有他的關卡才收進來', ()
   for (const [k, l] of Object.entries(album.ABOUT)) { assert.equal(l.length, 2, k); assert.ok(l.every((t) => t.length > 5), k); }
   const got = album.list(['daxingshan']).filter((o) => o.got).map((o) => o.k); assert.ok(got.includes('liubei') && got.includes('dengmao') && !got.includes('lvbu')); assert.ok(album.list(D.STAGES.map((s) => s.id)).every((o) => o.got));
 });
+
+test('本場進度：八成門檻、至少兩題和連答需求與結算一致', () => {
+  for (const st of D.STAGES) {
+    const S = E.create(st.id, 1, true);
+    for (const [right, asked, need] of [[0, 0, 2], [1, 1, 1], [1, 2, 3], [7, 9, 1], [8, 10, 0], [79, 99, 1]]) {
+      const g = { right, asked }, p = X.progress(S, g);
+      assert.equal(p.need, need);
+      assert.equal(!!(p.mask & 2), need === 0);
+      assert.ok(!p.detail.join().includes('undefined'));
+      S.winner = 0; assert.equal(X.stars(S, g), p.mask);
+      S.winner = 1; assert.equal(X.stars(S, g), 0);
+    }
+  }
+});
+test('三星進度會反映輪數、疑心與燈數', () => {
+  const S = E.create('daxingshan', 1, true); S.round = 7;
+  assert.equal(X.progress(S).mask & 4, 0);
+  const T = E.create('zhujiu', 1, true); T.meter = T.full;
+  assert.equal(X.progress(T).mask & 4, 0);
+  const U = E.create('wuzhang', 1, true);
+  assert.match(X.progress(U).detail[2], /盞/);
+});

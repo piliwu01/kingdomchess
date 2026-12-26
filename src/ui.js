@@ -20,6 +20,26 @@
   // ---------- 三顆星 ----------
   const starRow = (m) => `<span class="stars" role="img" aria-label="${X.count(m)} 顆星">${[1, 2, 4].map((b) => ic(m & b ? 'star' : 'star0')).join('')}</span>`;
   const starList = (id, m, fresh = 0) => `<ul class="aims">${X.goals(id).map((t, i) => `<li>${ic(m & (1 << i) ? 'star' : 'star0')}<span>${t}</span>${fresh & (1 << i) ? '<b>新拿到！</b>' : ''}</li>`).join('')}</ul>`;
+  // 本場的達標情形和歷來收集的星星分開顯示。
+  function report(had, end = false) {
+    const S = G.S, id = S.stage, { mask, detail, need } = X.progress(S, G);
+    const won = S.winner === 0, earned = end ? X.stars(S, G) : mask;
+    const rows = X.goals(id).map((label, i) => {
+      const bit = 1 << i, ok = mask & bit;
+      const status = end && won && (earned & bit) && !(had & bit) ? '新拿到！' : ok ? '達標' : '未達標';
+      return `<li class="${ok ? 'met' : ''}">${ic(earned & bit ? 'star' : 'star0')}<span>${label}<small>${detail[i]}</small></span><b>${status}</b></li>`;
+    }).join('');
+    const missing = (7 & ~(had | earned)) || (7 & ~earned);
+    let note = '';
+    if (!end && need) note = `再連答對 ${need} 題，就能達到答題目標。`;
+    if (end && won) {
+      if (!missing) note = '這一場三顆全拿！';
+      else if (missing & 2) note = G.asked < 2 ? '下次至少答兩題，正確率要有八成。' : '先複習錯題，下次每 5 題答對 4 題就有星。';
+      else if (missing & 1) note = '下次讓受傷的夥伴退到後排，換體力多的人開路。';
+      else note = ({ wuzhang: '下次優先守燈，天亮時要留住 5 盞。', zhujiu: '下次留意疑心，別讓它超過一半。', maolu: '下次留意吵鬧，別讓它超過一半。' })[id] || `下次要在 ${X.goals(id)[2]}，優先完成「${stage().goal}」。`;
+    }
+    return `<section class="review"><h3>${end ? won ? '本場獲得' : '本場未過關，不計星' : '本場進度・過關才拿星'}${end && won ? starRow(earned) : ''}</h3><ul>${rows}</ul><div>歷來收集 ${starRow(had | (end ? earned : 0))}</div>${note ? `<p>${note}</p>` : ''}</section>`;
+  }
   const starsOf = (id) => (store.get(STARS) || {})[id] || 0;
   // ---------- 錦囊卡 ----------
   const deck = { get: () => store.get(CARDS) || C.fresh(), set: (c) => store.set(CARDS, c), left: (c) => C.tickets(c || deck.get(), store.get(DONE), store.get(STARS)) };
@@ -98,13 +118,23 @@
 
   // 目標與雙方主將；主將倒下就標示大亂
   const runs = () => { const S = G.S, q = S.units.find((u) => u.boss); let d = 99; S.tiles.forEach((r, y) => r.forEach((t, x) => { if (t.k === 'z') d = Math.min(d, E.dist(q, { x, y })); })); return q.hp > 0 ? `孫權離斷橋 ${d} 格` : ''; };
+  // 窄螢幕的關卡說明可能折行，角色資料要排在說明下面。
+  new ResizeObserver(() => {
+    const goal = $('#goal');
+    if (goal.offsetHeight) $('#game').style.setProperty('--below-goal', (goal.offsetTop + goal.offsetHeight + 2) + 'px');
+  }).observe($('#goal'));
   function goal() {
     const st = stage(), S = G.S, one = (side, icon) => { const bad = E.broken(S, side), h = S.units.find((u) => (side ? u.boss : u.leader)); if (!h) return ''; return `<span class="${bad ? 'bad' : ''}">${ic(bad ? 'panic' : icon)}${side ? h.name : CLASSES[h.k].name}${bad ? '大亂' : ''}</span>`; };
     const left = (k) => S.tiles.flat().filter((t) => t.k === k).length, next_ = st.thunder ? st.thunder - (S.round % st.thunder) : 0;
     const more = [S.odd ? `下一輪：${ODD[S.odd.k].name}` : '', S.ice ? '地板結冰，一打就滑' : '', ...Object.keys(S.spell || {}).map((k) => ({ horn: '敵人防禦下降', barber: '敵人攻擊下降', wax: '敵人腳滑', boots: '全隊多走 2 步' }[k])), !st.win && !S.peace ? `敵人剩 ${E.alive(S, 1).filter((u) => u.mode !== 'kin' && !E.isDummy(u)).length} 人` : '', S.flood ? `水位 ${S.flood}` : '', st.win === 'burn' ? `糧倉剩 ${left('L')} 座` : '', st.locks ? `還有 ${left('K')} 道門` : '', st.win === 'leap' ? `馬兒心情 ${S.spur}／${E.NEED}` : '', S.ferry ? (S.round < S.ferry.round ? `渡船再 ${S.ferry.round - S.round} 輪靠岸` : '渡船到了，快上船！') : '', st.win === 'fleet' && S.cheer >= S.top ? '東風來了，去江邊放火船！' : '', st.shed && S.units.find((u) => u.leader).hid ? '敵人找不到曹操' : '', st.save ? `已離開 ${S.saved}／${S.need} 人` : '', st.flee ? runs() : '', st.grip ? (S.units.find((u) => u.leader).hold != null ? '牽著魯肅' : '還沒牽到魯肅') : '', S.raft ? '敵營泡在水裡' : '', st.maze ? '每輪石頭都會換位' : '', st.stars ? `亮著 ${E.lampsOn(S)} 盞，少於 ${st.stars} 盞就輸` : '', st.seven && S.units.find((u) => u.boss).tied ? '抓到了，快去鬆綁' : '', st.dare ? (S.units.some((u) => u.k === 'hanson' && u.hp > 0) ? `韓家兒子剩 ${S.units.filter((u) => u.k === 'hanson' && u.hp > 0).length} 個` : '只剩韓德了') : '', st.valley ? (S.doused ? '下雨了，火熄了' : S.lit ? '山谷著火了' : E.inValley(S, S.units.find((u) => u.boss)) ? '他進山谷了，快點引線' : '他還在山谷外') : '', next_ ? (next_ === 1 ? '這輪結束就打雷！' : `再 ${next_} 輪打雷`) : ''].filter(Boolean).map((t) => `（${t}）`).join('');
     const good = st.cheer ? `<span class="meter good">${st.cheer.name}<i><em style="width:${(S.cheer / S.top) * 100}%"></em></i>${S.cheer}／${S.top}</span>` : '';
     const bar = good + (st.meter ? `<span class="meter${S.meter >= S.full * 0.6 ? ' hot' : ''}">${st.meter.name}<i><em style="width:${(S.meter / S.full) * 100}%"></em></i>${S.meter}／${S.full}</span>` : '');
-    $('#goal').innerHTML = `<b>${st.goal}${st.limit ? `（第 ${Math.min(G.S.round, G.S.limit)}／${G.S.limit} 輪）` : ''}${more}</b>${bar}${one(0, 'leader')}${(st.peace && st.meter) || st.talk ? '' : one(1, 'boss')}`;
+    const count = X.count(X.progress(S, G).mask), menu = $('#mn');
+    menu.dataset.met = count;
+    menu.title = `選單與三星進度，目前達標 ${count} 項`;
+    menu.setAttribute('aria-label', menu.title);
+    const goalHTML = `<b>${st.goal}${st.limit ? `（第 ${Math.min(G.S.round, G.S.limit)}／${G.S.limit} 輪）` : ''}${more}</b>${bar}${one(0, 'leader')}${(st.peace && st.meter) || st.talk ? '' : one(1, 'boss')}`;
+    if ($('#goal').innerHTML !== goalHTML) $('#goal').innerHTML = goalHTML;
   }
   function panic(e) { // 主將倒下的橫幅
     const el = $('#turn'), mine = e.side === 0; el.className = mine ? 'foe' : ''; el.innerHTML = `${ic('panic')}${CLASSES[G.S.units[e.u].k].name}倒下，${mine ? '我' : '敵'}軍大亂！`; void el.offsetWidth; el.classList.add('pop'); goal();
@@ -127,8 +157,8 @@
   // 答題畫面占滿螢幕：字先放到最大，放不下再一級一級縮小，最小 20px
   function fit() { const b = $('#sheet'), z = $('#sheet .qz'); if (!z) return; for (let n = Math.max(24, Math.min(56, Math.round(Math.min(innerWidth, innerHeight) * 0.045 + 9))); n >= 20; n--) { z.style.fontSize = n + 'px'; if (b.scrollHeight <= b.clientHeight) break; } }
   addEventListener('resize', fit);
-  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; if (!G) KC.stalls.greet($('#sheet')); $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
-  function closeModal() { $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
+  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); F.setCovered(full); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; if (!G) KC.stalls.greet($('#sheet')); $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
+  function closeModal() { F.setCovered(false); $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
   function ask(html) { const token = run; return new Promise((ok) => { modal(html).querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { if (token !== run) return; closeModal(); ok(b.dataset.v); }; }); }); }
   document.addEventListener('keydown', (e) => {
     if (!$('#modal').hidden) { if (e.key === 'Tab') { const f = [...$('#sheet').querySelectorAll('button:not(:disabled),input,textarea')]; if (f.length) { const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } } return; }
@@ -218,15 +248,16 @@
     const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0, had = starsOf(st.id), got = X.stars(S, G), before = deck.left(); renderOrder(); await wait(500); if (token !== run) return; Snd.sting(won ? 'win' : 'lose', 'talk');
     if (won) { const d = store.get(DONE) || []; if (!d.includes(st.id)) store.set(DONE, [...d, st.id]); if ((had | got) !== had) store.set(STARS, X.mergeStars(store.get(STARS), { [st.id]: got })); await talk(st.outro, null); if (token !== run) return; }
     const alive = S.units.filter((u) => u.side === 0 && u.hp > 0 && !E.isDummy(u)).length, total = S.units.filter((u) => u.side === 0 && !E.isDummy(u)).length, nxt = won && STAGES[i + 1] && !STAGES[i + 1].soon && STAGES[i + 1], lead = S.units.find((u) => u.leader), sad = !won && st.fail && (st.vol >= 3 || late || S.meter !== null || (['reach', 'leap'].includes(st.win) && lead.hp <= 0)) ? st.fail : null, seen = G.wrong;
+    const bankById = new Map(seen.length ? pooled().map((q) => [KC.questions.key(q), q]) : []);
     if (nxt) F.preload(nxt.id); if (won && (!STAGES[i + 1] || STAGES[i + 1].vol !== st.vol)) Snd.sting('chapter', 'title');
-    const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p><p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${won ? starList(st.id, had | got, got & ~had) : ''}${won && deck.left() > before && !C.full(deck.get()) ? `<p class="prize">${ic('ticket')}<strong>得到 ${deck.left() - before} 次抽卡！</strong></p>` : ''}${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
-      ${G.quiz && G.asked ? `<p>答對 <strong>${G.right || 0}／${G.asked}</strong> 題。</p>` : ''}${G.quiz && seen.length ? `<h3>答錯的題目</h3><ul>${seen.map((w) => `<li><span class="qw">${esc(w.q)}</span>${picture(pooled().find((q) => KC.questions.key(q) === w.id))}<br>答案：<strong>${esc(w.a)}</strong>。<span class="qw">${esc(w.why)}</span>${w.fixed ? '（後來答對了！）' : ''}</li>`).join('')}</ul>` : ''}${won && st.novel ? `<p class="novel"><strong>小說怎麼寫</strong>${st.novel}</p>` : ''}${won && STAGES[i + 1] && STAGES[i + 1].soon ? '<p>後面的關卡圖還在畫，畫好就開放。</p>' : won && (!nxt || nxt.vol !== st.vol) ? `<p><strong>第${'一二三四五'[st.vol - 1]}卷「${VOLS[st.vol - 1]}」完結！</strong></p>` : ''}<div class="row">${nxt ? `<button class="go" data-v="next">${ic('next')}<span>下一場：${nxt.name}</span></button>` : ''}<button ${nxt ? '' : 'class="go"'} data-v="again">${ic('retry')}<span>再打一次</span></button>${won && deck.left() && !C.full(deck.get()) ? `<button data-v="draw">${ic('pouch')}<span>去抽卡</span></button>` : ''}<button data-v="menu">${ic('home')}<span>回選單</span></button></div>`);
+    const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p><p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${report(had, true)}${won && deck.left() > before && !C.full(deck.get()) ? `<p class="prize">${ic('ticket')}<strong>得到 ${deck.left() - before} 次抽卡！</strong></p>` : ''}${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
+      ${G.quiz && seen.length ? `<details class="missed"><summary>答錯的題目（${seen.length} 題，後來答對 ${seen.filter((w) => w.fixed).length} 題）</summary><ul>${seen.map((w) => `<li><span class="qw">${esc(w.q)}</span>${picture(bankById.get(w.id))}<br>答案：<strong>${esc(w.a)}</strong>。<span class="qw">${esc(w.why)}</span>${w.fixed ? '（後來答對了！）' : ''}</li>`).join('')}</ul></details>` : ''}${won && st.novel ? `<p class="novel"><strong>小說怎麼寫</strong>${st.novel}</p>` : ''}${won && STAGES[i + 1] && STAGES[i + 1].soon ? '<p>後面的關卡圖還在畫，畫好就開放。</p>' : won && (!nxt || nxt.vol !== st.vol) ? `<p><strong>第${'一二三四五'[st.vol - 1]}卷「${VOLS[st.vol - 1]}」完結！</strong></p>` : ''}<div class="row">${nxt ? `<button class="go" data-v="next">${ic('next')}<span>下一場：${nxt.name}</span></button>` : ''}<button ${nxt ? '' : 'class="go"'} data-v="again">${ic('retry')}<span>再打一次</span></button>${won && deck.left() && !C.full(deck.get()) ? `<button data-v="draw">${ic('pouch')}<span>去抽卡</span></button>` : ''}<button data-v="menu">${ic('home')}<span>回選單</span></button></div>`);
     if (v === 'draw') { vol = nxt ? nxt.vol : st.vol; menu(); return pages.cards(); } if (v === 'menu') { vol = nxt ? nxt.vol : st.vol; return menu(); } if (v === 'next') vol = nxt.vol; begin({ S: fresh(v === 'next' ? nxt.id : st.id), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, v === 'next');
   }
 
   // ---------- 畫面 ----------
   let tipTimer = 0; function tip(t, ms = 2600) { const el = $('#tip'); el.textContent = t; el.className = ''; el.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => { el.hidden = true; }, ms); }
-  function renderOrder() { $('#order').innerHTML = G.S.over ? '' : E.forecast(G.S, 8).map((o) => { const u = G.S.units[o.id]; return `<span class="pic ${u.side ? 'foe' : ''}"><img src="${face(u.k)}" alt="${u.name}">${o.type === 'charge' ? '<b>絕招</b>' : ''}</span>`; }).join(''); }
+  function renderOrder() { const html = G.S.over ? '' : E.forecast(G.S, 8).map((o) => { const u = G.S.units[o.id]; return `<span class="pic ${u.side ? 'foe' : ''}"><img src="${face(u.k)}" alt="${u.name}">${o.type === 'charge' ? '<b>絕招</b>' : ''}</span>`; }).join(''); const order = $('#order'); if (order.innerHTML !== html) order.innerHTML = html; }
   const pic = (u) => `<img class="bust ${u.side ? 'foe' : ''}" src="${face(u.k)}" alt="">`;
   const vital = (u) => `<div class="hp ${u.side ? 'foe' : ''}"><i style="width:${(u.hp / u.max) * 100}%"></i><b>${u.hp}／${u.max}</b></div><span class="ki" role="img" aria-label="氣 ${u.ki}"><em>氣</em>${[0, 1, 2].map((i) => ic(i < u.ki ? 'ki' : 'ki0')).join('')}</span>`;
   // 只在查看「不是目前角色」的人時出現；目前角色的資訊在指令區
@@ -269,6 +300,33 @@
   const facesFor = () => [0, 1, 2, 3].map((d) => [d, F.screenDir(d)]).sort((a, b) => [3, 0, 2, 1].indexOf(a[1]) - [3, 0, 2, 1].indexOf(b[1]));
   // 只提示這一關正在教的東西；基本操作只在第一關提示
   const c1 = (u) => CLASSES[u.k].range[1] === 1; // 只能近身打的人
+  // 有專屬任務時，先讓關卡教學引導。只推薦現在能按的普通攻擊。
+  function briefing() {
+    const S = G.S, st = stage(), lead = S.units.find((u) => u.leader);
+    if (st.stars) return `還亮著 ${E.lampsOn(S)} 盞燈。守住至少 ${st.stars} 盞才能撐到天亮，留 5 盞能多拿一星。`;
+    if (st.save || st.win === 'evac') return `還要送走 ${Math.max(0, S.need - S.saved)} 人，先把出口附近的路清出來。`;
+    if (st.win === 'reach' && lead?.hp * 2 <= lead?.max) return `${lead.name}只剩 ${lead.hp} 點體力，先請隊友開路，別讓主將落單。`;
+    if (st.win === 'burn') return `還有 ${S.tiles.flat().filter((t) => t.k === 'L').length} 座糧倉，優先點火，別忙著追人。`;
+    if (st.meter && S.meter * 2 >= S.full) return `${st.meter.name}已到 ${S.meter}／${S.full}，留意上限，先別讓它升滿。`;
+    if (!busy && human() && !mode) return counsel().replace(/^軍師：/, '') || tutorial() || st.goal;
+    return st.goal;
+  }
+  function counsel() {
+    const S = G.S, u = me(), st = stage();
+    if (mode || !human() || S.acted || u.carry || S.peace || st.talk || (st.win && st.win !== 'foe') || st.escort || st.stars || st.seven || st.duel || st.valley || st.pits) return '';
+    const options = E.attackTiles(S, u).map((p) => E.unitAt(S, p.x, p.y))
+      .filter((v) => v && v.side !== u.side && !v.tied && !v.locked && !E.isDummy(v))
+      .map((v) => ({ v, p: E.predict(S, u, v) }));
+    if (st.win === 'foe') options.sort((a, b) => Number(!!b.v.boss) - Number(!!a.v.boss));
+    const ko = options.find(({ v, p }) => bite(p.dmg, v) >= v.hp && E.rehearse(S, { type: 'attack', x: v.x, y: v.y, right: true }).list.some((h) => h.v === v && h.hp === 0));
+    if (ko) return `軍師：普攻${ko.v.name}，答對有機會打飛！`;
+    if (st.win === 'foe' && options[0]?.v.boss) return `軍師：${options[0].v.name}在射程內，集中攻擊就能推進任務！`;
+    const flank = options.find(({ p }) => p.side === 2) || options.find(({ p }) => p.side);
+    if (flank && !st.grace) return `軍師：現在能從${flank.p.side === 2 ? '背後' : '側面'}打${flank.v.name}，傷害更高！`;
+    if (!S.moved && u.hp * 3 <= u.max) return '軍師：體力不到四成，找隊友掩護再出手。';
+    if (options.length && (S.streak || [])[0] >= E.COMBO - 1) return '軍師：下一題答對有連擊加成，挑個強敵出手！';
+    return '';
+  }
   function tutorial() {
     const st = stage(), S = G.S, u = me(), n = G.turns, m = S.moved, a = S.acted, base = st.tutorial, new_ = (k) => st.teach.includes(k) && E.on(S, k); if (u.side) return '';
     if (mode === 'taunt') return new_('taunt') ? (target ? '看他的綽號，挑一句戳中痛處！' : '點一個敵人，準備開罵。') : '';
@@ -361,6 +419,23 @@
   const iconOf = (k, K) => (typeof K.icon === 'function' ? K.icon() : K.icon) || k;
   const TALKS = { plead: ['plead', '討人情', '關羽', '關羽摸著鬍子看你：「丞相，請回吧。」', '答對，關羽就會想起舊情！'], polite: ['grace', '讓招', '比風度', '黃忠拉著弓：「關將軍，您先請！」', '答對，就能說出最有禮貌的話！'], court: ['court', '說好話', '丈母娘', '吳國太瞇著眼：「耳朵大大的，過來說兩句！」', '答對，國太就會越看越滿意！'] };
   const PICK = { pit: ['pitTiles', '要在哪裡挖坑？', '敵人走過去就會掉進去，自己人不會。', '那裡不能挖。'], untie: ['untieTiles', '要放誰？', '', '旁邊沒有綁著的人。'], dare: ['dareTiles', '要叫誰過來？', '他會跑到你面前，叫完還能接著打。', '他聽不到。'], gift: ['giftTiles', '要送給誰？', '', '太遠了，送不到。'], fuse: ['fuseTiles', '要點哪一桶？', '', '那裡沒有火藥桶。'], oil: ['oilTiles', '要照顧哪一盞燈？', '添過油，兩輪內不怕風吹。', '要站在燈旁邊。'], debate: ['debateTiles', '要跟誰舌戰？', '四格內的人都聽得見。站高一點，聲音更大。', '講不到那裡。'], ask: ['askTiles', '要盤問誰？', '問第二次，假鬍子就會掉下來。', '那裡沒有可疑的人。'], torch: ['torchTiles', '要燒哪座糧倉？', '點完火，假鬍子就會掉。', '旁邊要有糧倉才行。'],  stack: ['stackTiles', '要疊到誰身上？', '踩上肩膀後，由下面那位帶著你一起行動。', '疊不上去。'], decoy: ['decoyTiles', '假人放哪裡？', '七格內的敵人會衝過來打它。', '那裡放不下。'], light: ['lightTiles', '要點哪個火盆？', '兩格內會變亮。', '要站在火盆旁邊。'], snuff: ['snuffTiles', '要吹熄哪一個？', '附近會變暗。', '要站在旁邊才吹得到。'], dam: ['damTiles', '要堆哪裡？', '水位會上升。', '要站在沙包旁邊。'], bluff: ['bluffTiles', '要騙誰？', '四格內的敵人都行，每人只會上當一次。', '騙不到那裡。'], gate: ['gateTiles', '要開哪個閘門？', '', '那裡沒有閘門。'] };
+  // 只在選定即時攻擊的落點後試算。答錯欄是假設有命中，蓄力技仍使用目前站位估算。
+  function forecastHit(S, vs) {
+    if (!G.quiz || !vs.length || !E.levels(S, { type: mode }, me()) || (mode === 'skill' && CLASSES[me().k].skill.charge)) return null;
+    const simulate = (level) => E.rehearse(S, { type: mode, ...target, right: level >= 0, level: Math.max(0, level) });
+    const variants = [0, 1, 2, -1].map(simulate), first = variants[0];
+    const units = [...new Set([...vs, ...variants.flatMap((r) => r.list.map((h) => h.v))])];
+    const rows = units.map((v) => {
+      const outcomes = variants.map((r) => r.list.find((h) => h.v === v) || { hp: v.hp });
+      const effect = (h) => h.tied ? '綁住' : h.stood ? '撐住' : !h.hp ? '打飛' : h.hp;
+      const ally = v.side === me().side;
+      return `<div class="hitrow${ally ? ' own' : ''}"><b>${ally ? '我方 ' : ''}${v.name} ${v.hp}${outcomes[0].soaked ? '・落水' : ''}</b>${outcomes.map((h) => `<span class="${h.hp ? '' : 'out'}">${effect(h)}</span>`).join('')}</div>`;
+    }).join('');
+    const count = first.list.filter((h) => !h.hp && h.v.side !== me().side).length;
+    const hit = mode === 'attack' && first.list.find((h) => h.v === vs[0]);
+    const title = [mode === 'attack' ? `預估扣 ${hit ? Math.max(0, hit.v.hp - hit.hp) : 0} 點` : '', count ? `預計打飛 ${count} 人` : '', first.chain > 1 ? `骨牌連撞 ${first.chain} 人` : ''].filter(Boolean).join('・');
+    return `${title ? `<strong class="impact">${title}（簡單題）</strong>` : ''}<div class="outlook"><div class="hitrow"><b>預估剩餘體力</b><span>簡單</span><span>普通</span><span>困難</span><span>答錯</span></div>${rows}</div>`;
+  }
   function render() {
     if (!G || G.S.over) return; const S = G.S, u = me(), c = CLASSES[u.k], box = $('#cmd'); renderOrder(); goal(); card(shown === null ? u.id : shown);
     const m = {}; let html = ''; const back = (t) => `<div class="box">${t}</div><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
@@ -371,10 +446,14 @@
       if (target) {
         const k = c.skill, vs = mode === 'attack' ? [E.unitAt(S, target.x, target.y)] : E.skillVictims(S, u, target.x, target.y); m.area = mode === 'attack' ? [target] : E.skillArea(S, u, target.x, target.y);
         const wreck = mode === 'skill' ? [...new Set(E.skillBreaks(S, u, target.x, target.y).map((p) => { const t = E.tile(S, p.x, p.y), T = TERRAIN[t.k]; return `<div>${T.name} → <strong>${T.sturdy !== undefined && !t.worn ? '打壞，再一次就倒' : '打爛！'}</strong></div>`; }))] : [];
+        let attackNote = '';
         const rows = vs.map((v) => { if (S.peace && v.side !== u.side) return `<div>${v.name} <strong>推開${mode === 'skill' && k.push > 1 ? '兩格' : '一格'}</strong></div>`; if (mode === 'skill' && k.charm) { const o = E.rivalOf(S, v); return `<div>${v.name} <strong>${o ? `吃醋，改打${o.name}` : '只會害羞，晚點行動'}</strong></div>`; } if (mode === 'skill' && k.heal) return `<div>${v.name} ${((f) => `<strong>恢復 ${f(true)}</strong>${G.quiz && f(true) !== f(false) ? `<span class="wrong">（答錯 ${f(false)}）</span>` : ''}`)((r) => Math.min(Math.round(k.heal * (G.quiz ? E.forceOf(S, u.side, r) : 1)), v.max - v.hp))}</div>`; if (mode === 'skill' && k.haste) return `<div>${v.name} <strong>接著行動</strong></div>`; const p = E.predict(S, u, v, mode === 'attack' ? 1 : k.power, mode === 'skill' && k.shape === 'area'), n = mode === 'skill' ? k.hits || 1 : 1, dmg = bite(p.dmg, v, true, n), bad = bite(p.dmg, v, false, n), text = line(v, Math.max(0, v.hp - dmg), Math.max(0, v.hp - bad));
-          return mode === 'attack' ? `<div class="fc">${G.quiz ? `傷害 ${dmg}<span class="wrong">（答錯 ${bad}）</span>` : `傷害 ${dmg}　命中 ${p.hit}%`}</div><div>${text}</div><small>${['正面', '側面，傷害加成', '背後，傷害大增'][p.side]}${p.dh ? `・${p.dh > 0 ? '居高臨下' : '仰攻不利'}` : ''}${G.quiz && p.hit < 100 ? `・答對必中，答錯命中 ${p.hit}%` : ''}${CLASSES[v.k].aloof && !E.tower(u) && S.units.some((o) => o.side === u.side && CLASSES[o.k].stack) ? '・沒疊羅漢，傷害減半' : ''}</small>${hint(E.perks(S, u, v))}` : `<div>${text}</div>`; }).join('');
-        const show = (mode === 'skill' && k.push && !S.peace && helps(target) ? domino(target) : rows) + (mode === 'skill' && k.power ? hint([...new Set(vs.flatMap((v) => E.perks(S, u, v, true, k.shape === 'area')))]) : '');
-        html = `<div class="box">${mode === 'skill' ? `<h3>${k.name}</h3>` : ''}${show || (wreck.length ? '' : '<div>範圍內還沒有敵人。</div>')}${wreck.join('')}${mode === 'skill' && k.charge ? '<small>需要準備，敵人可能會走開。</small>' : ''}${stake(vs.some((v) => v))}</div><button class="go" data-c="ok">${ic(mode === 'attack' ? 'attack' : 'sk-' + u.k)}<span>${mode === 'attack' ? (S.peace ? '推！' : '攻擊！') : '放絕招！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
+          if (mode !== 'attack') return `<div>${text}</div>`;
+          attackNote = `<small>${['正面', '側面，傷害加成', '背後，傷害大增'][p.side]}${p.dh ? `・${p.dh > 0 ? '居高臨下' : '仰攻不利'}` : ''}${G.quiz && p.hit < 100 ? `・答對必中，答錯命中 ${p.hit}%` : ''}${CLASSES[v.k].aloof && !E.tower(u) && S.units.some((o) => o.side === u.side && CLASSES[o.k].stack) ? '・沒疊羅漢，傷害減半' : ''}</small>${hint(E.perks(S, u, v))}`;
+          return `<div class="fc">傷害 ${dmg}　命中 ${p.hit}%</div><div>${text}</div>${attackNote}`; }).join('');
+        const preview = forecastHit(S, vs);
+        const show = (preview ? preview + attackNote : mode === 'skill' && k.push && !S.peace && helps(target) ? domino(target) : rows) + (mode === 'skill' && k.power ? hint([...new Set(vs.flatMap((v) => E.perks(S, u, v, true, k.shape === 'area')))]) : '');
+        html = `<div class="box">${mode === 'skill' ? `<h3>${k.name}</h3>` : ''}${show || (wreck.length ? '' : '<div>範圍內還沒有敵人。</div>')}${wreck.join('')}${mode === 'skill' && k.charge ? '<small>需要準備，敵人可能會走開。</small>' : ''}${preview ? '<small>答錯欄以命中計，未計隨機爆擊與格擋。</small>' : stake(vs.some((v) => v))}</div><button class="go" data-c="ok">${ic(mode === 'attack' ? 'attack' : 'sk-' + u.k)}<span>${mode === 'attack' ? (S.peace ? '推！' : '攻擊！') : '放絕招！'}</span></button><button data-c="back">${ic('cancel')}<span>取消</span></button>`;
       } else html = back(mode === 'skill' ? `<strong>${c.skill.name}</strong><small>${c.skill.text}</small>` : '選一個敵人');
     } else if (mode === 'taunt') {
       m.range = E.tauntTiles(S, u);
@@ -437,7 +516,7 @@
         + b('face', 'end', '結束回合');
       if (S.peace && E.shotLine(S)) { const L = E.shotLine(S); m.range = L.path.filter((p) => !L.bad.includes(p)); m.area = L.bad; }
     }
-    box.innerHTML = `<div class="who ${u.side ? 'foe' : ''}">${pic(u)}<div><strong>${u.name}的回合<small class="joke">${E.broken(S, u.side) ? '大亂！攻防減半' : `「${c.title}」`}</small></strong>${vital(u)}${c.trait ? `<small class="trait">${c.trait.name}：${perk(u.k).tag}</small>` : ''}</div></div>` + html; const acts = box.querySelectorAll('.act').length; box.classList.toggle('five', acts === 5); box.classList.toggle('six', acts === 6); box.classList.toggle('many', acts > 6); box.style.setProperty('--n', acts); F.setMarks(m); const t = tutorial(); if (t) { clearTimeout(tipTimer); $('#tip').textContent = t; $('#tip').className = 'hint'; $('#tip').hidden = false; } else $('#tip').hidden = true;
+    box.innerHTML = `<div class="who ${u.side ? 'foe' : ''}">${pic(u)}<div><strong>${u.name}的回合<small class="joke">${E.broken(S, u.side) ? '大亂！攻防減半' : `「${c.title}」`}</small></strong>${vital(u)}${c.trait ? `<small class="trait">${c.trait.name}：${perk(u.k).tag}</small>` : ''}</div></div>` + html; const acts = box.querySelectorAll('.act').length; box.classList.toggle('five', acts === 5); box.classList.toggle('six', acts === 6); box.classList.toggle('many', acts > 6); box.style.setProperty('--n', acts); F.setMarks(m); const t = tutorial() || counsel(); if (t) { clearTimeout(tipTimer); $('#tip').textContent = t; $('#tip').className = 'hint'; $('#tip').hidden = false; } else $('#tip').hidden = true;
     box.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => command(b.dataset.c); });
     box.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { target = { dir: +b.dataset.w }; fire(); }; });
     box.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => jeer(+b.dataset.t); });
@@ -500,7 +579,7 @@
   function onHover(p) { if (!G || busy || G.S.over || !G.S.units) return; const v = p && E.unitAt(G.S, p.x, p.y); card(v ? v.id : shown === null ? me().id : shown); }
 
   $('#tl').onclick = () => { F.rotate(-1); if (G && !busy) render(); }; $('#tr').onclick = () => { F.rotate(1); if (G && !busy) render(); }; $('#zi').onclick = () => F.zoom(1.25); $('#zo').onclick = () => F.zoom(0.8);
-  $('#mn').onclick = async () => { if (!$('#modal').hidden) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><h3>這關的三顆星</h3>${starList(G.S.stage, starsOf(G.S.stage))}<div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
+  $('#mn').onclick = async () => { if (!$('#modal').hidden || !G || G.S.over) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><p><strong>軍師提醒　</strong>${briefing()}</p>${report(starsOf(G.S.stage))}<div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
   F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, odd: firstOdd, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); if (skip.get()) { skip.set(false); menu(); } else cover(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();

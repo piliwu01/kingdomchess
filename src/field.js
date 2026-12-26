@@ -91,7 +91,7 @@
   // 木牌若蓋到別人，亮相片刻就淡出，只留手指。
   let shown = null, since = 0;
   function pointer(u, now) {
-    const board = img['tag' + (u.side ? 1 : 0)], hand = img['tag' + (u.side ? 3 : 2)]; if (!board.naturalWidth || !hand.naturalWidth) return;
+    const board = img['tag' + (u.side ? 1 : 0)], hand = img['tag' + (u.side ? 3 : 2)]; if (!board?.naturalWidth || !hand?.naturalWidth) return;
     const p = pos(u.x, u.y), c = camera(), text = CLASSES[u.k].name, poke = calm ? 0 : Math.abs(Math.sin(now / 230)) * 9;
     let y = at(u.x, u.y, u.z).y + H / 2 - 104 - (u.carry ? 74 : 0) - u.lift - riders(u).length * STEP;
     const big = Math.min(2.2, Math.max(1, (0.85 * Math.min(devicePixelRatio || 1, 2)) / (fit * zoom))); // 畫面小時名牌不跟著縮小
@@ -110,7 +110,7 @@
   function gauge(u, cx, y, now) {
     const w = 46, k = Math.max(0, u.hp / u.max), fr = img['tag' + (u.side ? 5 : 4)], [hi, lo] = u.side ? ['#ff9a6b', '#cf2f1f'] : ['#b4ec6a', '#3f9a3a'];
     ctx.fillStyle = '#1d1713'; ctx.beginPath(); ctx.roundRect(cx - w / 2 - 2, y - 2, w + 4, 10, 5); ctx.fill();
-    if (fr.naturalWidth) ctx.drawImage(fr, cx - w / 2 - 5, y - 4, w + 10, 14);
+    if (fr?.naturalWidth) ctx.drawImage(fr, cx - w / 2 - 5, y - 4, w + 10, 14);
     if (k > 0) { const g = ctx.createLinearGradient(0, y, 0, y + 6); g.addColorStop(0, hi); g.addColorStop(1, lo); ctx.save(); if (k < 0.3 && !calm) ctx.globalAlpha *= 0.8 + 0.2 * Math.sin(now / 130); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(cx - w / 2, y, Math.max(4, w * k), 6, 3); ctx.fill(); ctx.restore(); }
   }
   // 是否擋在輪到的角色前面
@@ -152,13 +152,13 @@
     if (CLASSES[u.k].boat && !u.gone && !u.spin) label(`箭 ${u.load[u.turned ? 1 : 0]}／${KC.engine.SIDE}`, cx, cy - 112 - u.lift, 16, u.load[u.turned ? 1 : 0] >= KC.engine.SIDE ? '#ff8a70' : '#ffe27a');
     if (S.units[u.id].doze && !u.cry && !u.gone && !u.spin) sprite(img['ui/sleep'], cx + u.ox + 40, cy - 70 - u.lift, 38);
     if (S.units[u.id].lost && !u.gone && !u.spin) sprite(img['ui/lost'], cx + u.ox + 44, cy - 74 - u.lift, 36);
-    if (u.mad && !u.gone && !u.spin) { const b = img['ui/mad'], s = 36 + (calm ? 0 : Math.sin(now / 90) * 3); if (b.naturalWidth) ctx.drawImage(b, cx + u.ox + 44 - s / 2, cy - 92 - u.lift - s / 2, s, s); }
+    if (u.mad && !u.gone && !u.spin) { const b = img['ui/mad'], s = 36 + (calm ? 0 : Math.sin(now / 90) * 3); if (b?.naturalWidth) ctx.drawImage(b, cx + u.ox + 44 - s / 2, cy - 92 - u.lift - s / 2, s, s); }
     if (u.carry) { const wob = calm ? 0 : Math.sin(now / 170 + u.id) * 0.07; drawProp(u.carry, u.hot, cx + u.ox + (u.hx || 0) + ((f[3] || f[0]) - f[0]) * size * (flip ? -1 : 1), cy + 18 - f[2] * size - u.lift + (u.hy || 0), wob); }
     if (u.hay && !u.gone) { const fat = u.k === 'chengyuanzhi'; sprite(img.hayhead0, cx + u.ox + (fat ? (flip ? -11 : 11) : 0), cy - (fat ? 34 : 24) - u.lift, fat ? 94 : 78); } // 整顆頭罩住，看不到眼睛
     if (!u.gone && !u.spin) {
       const w = 46, y = cy - 96 - u.lift - high; gauge(u, cx, y, now);
       if (u.leader || u.boss) { const b = img[u.leader ? 'ui/leader' : 'ui/boss']; if (b && b.naturalWidth) ctx.drawImage(b, cx - w / 2 - 27, y - 11, 26, 26); }
-      if (routed[u.side] && img['ui/panic'].naturalWidth) ctx.drawImage(img['ui/panic'], cx - w / 2 - 29, y - 13, 28, 28);
+      if (routed[u.side] && img['ui/panic']?.naturalWidth) ctx.drawImage(img['ui/panic'], cx - w / 2 - 29, y - 13, 28, 28);
       if (S.charges.some((c) => c.unit === u.id)) label('準備中', cx, y - 12, 14, '#ffc53d');
     }
   }
@@ -215,8 +215,9 @@
   }
   let last = 0;
   let oops = '';
+  let covered = false;
   function loop(now) {
-    requestAnimationFrame(loop); if (!S || cv.parentElement.hidden || now - last <= 24) return; last = now; const k = calm ? 1 : 0.16; panX += (toX - panX) * k; panY += (toY - panY) * k;
+    requestAnimationFrame(loop); if (!S || covered || document.hidden || cv.parentElement.hidden || now - last <= 24) return; last = now; const k = calm ? 1 : 0.16; panX += (toX - panX) * k; panY += (toY - panY) * k;
     try { draw(now); } catch (e) { if (oops !== e.message) { oops = e.message; reportError(e); } } // 一格畫壞了，下一格照畫
   }
 
@@ -242,7 +243,7 @@
     add(1700, (k) => { ctx.setTransform(1, 0, 0, 1, 0, 0); const d = Math.min(devicePixelRatio || 1, 2), s = Math.min(sz * d, (cv.width * 0.92) / text.length); ctx.globalAlpha = Math.min(1, k * 10, (1 - k) * 6); label(text, cv.width / 2, inset + (cv.height - inset) * 0.3, s * (1 + 0.25 * Math.max(0, 1 - k * 8)), color); });
   }
   // 頭旁邊冒出一個圖示，彈一下再消失
-  function popIcon(v, name, dur, size) { add(dur, (k) => { const p = pos(v.x, v.y), b = img[name], s = size * Math.min(1, k * 7) * (1 + 0.12 * Math.sin(k * 30) * (1 - k)); if (!b.naturalWidth) return; ctx.globalAlpha = Math.min(1, (1 - k) * 5); ctx.drawImage(b, p.x + 48 - s / 2, p.y - 40 - s / 2, s, s); }); }
+  function popIcon(v, name, dur, size) { add(dur, (k) => { const p = pos(v.x, v.y), b = img[name], s = size * Math.min(1, k * 7) * (1 + 0.12 * Math.sin(k * 30) * (1 - k)); if (!b?.naturalWidth) return; ctx.globalAlpha = Math.min(1, (1 - k) * 5); ctx.drawImage(b, p.x + 48 - s / 2, p.y - 40 - s / 2, s, s); }); }
   const any = (l) => l[Math.floor(Math.random() * l.length)];
   const FEED_SAY = ['開飯囉——！', '便當，接好！'], EAT_SAY = ['真香！', '嗝——！', '再來一碗！'], CRAVE_SAY = ['便當！是便當！', '說好管飯的！', '先吃再打！'];
   const STACK_SAY = ['讓我踩一下！', '別動！別動！', '上面空氣真好！', '誰放屁？'], TOPPLE_SAY = ['哇啊啊啊——！', '誰先抖的？', '下面的站好啊！'];
@@ -570,17 +571,19 @@
     const grip = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, gap: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
     const lift = (e) => { fingers.delete(e.pointerId); if (pinch) { pinch = null; const f = [...fingers.values()][0]; down = f ? { x: f.x, y: f.y, px: panX, py: panY } : null; dragged = true; return true; } return false; };
     cv.addEventListener('pointerdown', (e) => {
-      if (fingers.size > 1) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+      if (!S || e.button !== 0 || fingers.size > 1) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
       if (fingers.size === 2) { pinch = grip(); down = null; hover = null; return; } down = { x: e.clientX, y: e.clientY, px: panX, py: panY }; dragged = false;
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!S) return; if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!S || (fingers.size && !fingers.has(e.pointerId))) return; if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch) { const g = grip(), d = scale(); setZoom(g.gap / pinch.gap, pinch); [panX, panY] = bound(panX + (g.x - pinch.x) * d, panY + (g.y - pinch.y) * d, cv.width * 0.2); toX = panX; toY = panY; pinch = g; return; }
       if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(dx, dy) > 9) dragged = true; if (dragged) { const d = Math.min(devicePixelRatio || 1, 2); [panX, panY] = bound(down.px + dx * d, down.py + dy * d, cv.width * 0.2); toX = panX; toY = panY; } return; }
       const p = pick(e), key = p ? p.x + ',' + p.y : null; if (key !== hover) { hover = key; onHover(p); }
     });
-    cv.addEventListener('pointerup', (e) => { if (!fingers.has(e.pointerId) || lift(e)) return; const click = down && !dragged; down = null; if (click && S) { const p = pick(e); if (p) onTile(p); } });
-    cv.addEventListener('pointercancel', (e) => { if (!lift(e)) down = null; }); cv.addEventListener('pointerleave', () => { hover = null; if (S) onHover(null); });
+    cv.addEventListener('pointerup', (e) => { if (!fingers.has(e.pointerId) || lift(e)) return; const click = down && !dragged && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 9; down = null; if (click && S) { const p = pick(e); if (p) onTile(p); } });
+    const cancel = (e) => { if (fingers.has(e.pointerId) && !lift(e)) down = null; };
+    cv.addEventListener('lostpointercapture', cancel);
+    cv.addEventListener('pointercancel', cancel); cv.addEventListener('pointerleave', () => { hover = null; if (S) onHover(null); });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, { x: e.clientX, y: e.clientY }); }, { passive: false }); requestAnimationFrame(loop);
   }
   // at：手指或滑鼠的位置，縮放時那一點留在原地；沒給就以畫面中央為準
@@ -589,5 +592,5 @@
     zoom = z; auto = false; [toX, toY] = zoom <= 1 ? [0, 0] : bound(ox - (ox - toX) * r, oy - (oy - toY) * r); panX = toX; panY = toY;
   }
   const toSet = (l) => (l ? new Set(l.map((p) => p.x + ',' + p.y)) : null);
-  KC.field = { init, setup, preload, deal: (k) => load(cardArt(k)), sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
+  KC.field = { setCovered(value) { covered = value; }, init, setup, preload, deal: (k) => load(cardArt(k)), sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
 })();

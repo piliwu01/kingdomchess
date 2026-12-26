@@ -575,8 +575,8 @@
   }
   // 在複本上先演一次，讓預測連骨牌、跌落、落水都算進去
   function rehearse(S, a) {
-    const T = Object.assign(JSON.parse(JSON.stringify(S)), { steady: true }), ev = act(T, a), soaked = new Set(ev.filter((e) => e.t === 'soak').map((e) => e.u));
-    return { chain: Math.max(0, ...ev.filter((e) => e.t === 'crash').map((e) => e.n)), list: S.units.map((v, i) => ({ v, hp: T.units[i].hp, soaked: soaked.has(v.id), x: T.units[i].x, y: T.units[i].y })).filter((r) => r.hp !== r.v.hp || r.soaked) };
+    const T = Object.assign(JSON.parse(JSON.stringify(S)), { steady: true, previewHit: a.type === 'attack' }), ev = act(T, a), soaked = new Set(ev.filter((e) => e.t === 'soak').map((e) => e.u));
+    return { chain: Math.max(0, ...ev.filter((e) => e.t === 'crash').map((e) => e.n)), list: S.units.map((v, i) => ({ v, hp: T.units[i].hp, tied: !v.tied && !!T.units[i].tied, stood: !v.stood && !!T.units[i].stood, soaked: soaked.has(v.id), x: T.units[i].x, y: T.units[i].y })).filter((r) => r.hp !== r.v.hp || r.soaked || r.tied || r.stood) };
   }
   const crew = (S, u) => (stageOf(S).only ? u.k === stageOf(S).only : !u.leader); // 要送走的人
   function checkEnd(S) {
@@ -602,7 +602,7 @@
       answer(S, a, u); emit(S, 'attack', { u: u.id, v: v.id, face: u.face, ranged: dist(u, v) > 1 });
       if (S.peace) { push(S, u, v, u.face, 1); return; } // 只准推，不准打
       if (stageOf(S).grace && p.side === 2 && v.mode !== 'kin') { if (u.side) raise(S, -1, '手下偷襲，好丟臉', S.units.find((o) => o.k === stageOf(S).talk.to)); else gain(S, -1, '背後偷襲，沒風度', u); }
-      if (a.right || rnd(S) * 100 < p.hit || cls(v).boat) { const crit = has1(u, 'crit') && a.right !== false && !S.steady && p.dmg > 0 && rnd(S) < CRIT, d = isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg; hurt(S, v, crit ? scale(d, CRIT_DMG) : d, p.side === 2 ? '背後偷襲' : '', { by: u.id, ...(crit ? { crit } : {}) }); } else emit(S, 'miss', { u: v.id }); feud(S, v, u);
+      if (a.right || S.previewHit || rnd(S) * 100 < p.hit || cls(v).boat) { const crit = has1(u, 'crit') && a.right !== false && !S.steady && p.dmg > 0 && rnd(S) < CRIT, d = isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg; hurt(S, v, crit ? scale(d, CRIT_DMG) : d, p.side === 2 ? '背後偷襲' : '', { by: u.id, ...(crit ? { crit } : {}) }); } else emit(S, 'miss', { u: v.id }); feud(S, v, u);
       if (slick(S, v) && !S.over && v.hp > 0 && solid(v) && S.events.some((e) => e.t === 'hit' && e.u === v.id)) push(S, u, v, u.face, 1); // 冰上一打就滑
       checkEnd(S);
     },
