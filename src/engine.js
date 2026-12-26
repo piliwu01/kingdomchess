@@ -8,6 +8,8 @@
 
   const EVERY = 3, HONK = 14, GLIDE = 20, LOUD = 3, FRAME = 3, COLD = 2; // 天降怪事：幾輪一件、被鵝撞的傷害、冰上滑多遠
 
+  const LID = 18, PECK = 14, THUD = 16, CRUMB = 10, TREAT = 30, SOUR = 22, STALE = 12, GRUMP = 50, SCRATCH = 20, NUMB = 40, HORN = 0.6, SHAVE = 0.7, STRIDE = 2; // 錦囊卡
+
   function rnd(S) {
     S.seed = (S.seed + 0x6d2b79f5) | 0;
     let t = Math.imul(S.seed ^ (S.seed >>> 15), 1 | S.seed);
@@ -68,13 +70,13 @@
       const q = queue(S), e = nextTick(q);
       q.forEach((x) => { if (x.type === 'charge') S.charges[x.id].ct = x.ct; else if (x.type === 'clock') S.clock = x.ct; else S.units[x.id].ct = x.ct; });
       if (e.type === 'charge') { const c = S.charges.splice(e.id, 1)[0]; if (!riding(S.units[c.unit])) resolveSkill(S, S.units[c.unit], c.x, c.y, c.m); checkEnd(S); }
-      else if (e.type === 'clock') { S.clock -= 100; S.round++; clockwork(S); if (S.over) return; oddity(S); if (S.over) return; blaze(S); burn(S); checkEnd(S); if (S.limit && S.round > S.limit && !S.over) { const w = stageOf(S).win === 'last' ? 0 : 1; S.over = true; S.winner = w; emit(S, 'over', { winner: w, late: w === 1 }); } }
+      else if (e.type === 'clock') { S.clock -= 100; S.round++; fade(S); clockwork(S); if (S.over) return; oddity(S); if (S.over) return; blaze(S); burn(S); checkEnd(S); if (S.limit && S.round > S.limit && !S.over) { const w = stageOf(S).win === 'last' ? 0 : 1; S.over = true; S.winner = w; emit(S, 'over', { winner: w, late: w === 1 }); } }
       else {
         const u = S.units[e.id];
         if (u.hay) { u.hay = false; u.wary = true; u.ct -= 100; emit(S, 'blind', { u: u.id }); continue; } // 頭上蓋著草：少一回合
         if (u.doze) { u.doze = u.cry = u.trap = false; u.ct -= 100; emit(S, 'doze', { u: u.id }); continue; } // 被呼嚕傳染：睡掉一回合
         if (isMad(u) && S.units[u.mad].hp <= 0) calm(S, u); // 罵他的人已經飛走
-        u.wary = u.brace = u.locked = false; S.fell = S.dared = false; S.active = u.id; S.moved = S.acted = S.lifted = false; S.prev = null;
+        u.wary = u.brace = u.locked = false; S.fell = S.dared = S.flop = false; if (u.sick) { u.sick--; const n = Math.min(STALE, u.hp - 1); if (n > 0) { u.hp -= n; emit(S, 'sick', { u: u.id, dmg: n, hp: u.hp }); } } S.active = u.id; S.moved = S.acted = S.lifted = false; S.prev = null;
         // 仍在準備絕招的人先等招式放完
         u.ki = Math.min(MAX_KI, u.ki + 1); emit(S, 'turn', { u: u.id }); if (has1(u, 'tend')) mend(S, u, mates(S, u), SIP); if (has1(u, 'sip')) mend(S, u, [u], SIP); return;
       }
@@ -97,8 +99,8 @@
 
   // ---- 移動 ----
   const shut = (u, t) => terr(t).block || !!terr(t).sea !== !!cls(u).boat; // 船走江面，人走陸地
-  const moveOf = (u) => (u.mode === 'host' ? 2 : u.carry ? Math.max(2, cls(u).move - 1) : cls(u).move); // 扛著東西走得慢
-  function reach(S, u, limit = moveOf(u)) {
+  const moveOf = (S, u) => (u.slow ? 1 : u.mode === 'host' ? 2 : (u.carry ? Math.max(2, cls(u).move - 1) : cls(u).move) + (!u.side && cls(u).move && under(S, 'boots') ? STRIDE : 0)); // 扛著東西走得慢
+  function reach(S, u, limit = moveOf(S, u)) {
     const key = (x, y) => y * S.w + x, best = { [key(u.x, u.y)]: { x: u.x, y: u.y, cost: 0, from: null } }, open = [best[key(u.x, u.y)]];
     while (open.length) {
       open.sort((a, b) => a.cost - b.cost); const c = open.shift();
@@ -167,7 +169,7 @@
   const isMad = (u) => u.mad !== undefined && u.mad !== null;
   const chief = (u) => u.leader || u.boss;
   const broken = (S, side) => S.units.some((u) => u.side === side && chief(u)) && !S.units.some((u) => u.side === side && chief(u) && u.hp > 0);
-  const atkOf = (S, u) => cls(u).atk * (has1(u, 'rage') && low(u) ? RAGE : 1) * (broken(S, u.side) ? PANIC : 1) * (1 + TALL * tower(u)) * (u.boss && S.flood ? 1 - WET * S.flood : 1) * (u.mode === 'kin' ? KIN : 1), defOf = (S, u) => cls(u).def * (has1(u, 'pair') && mates(S, u).length ? PAIR : 1) * (broken(S, u.side) ? PANIC : 1) * (isMad(u) ? TAUNT.def : 1);
+  const atkOf = (S, u) => cls(u).atk * (has1(u, 'rage') && low(u) ? RAGE : 1) * (broken(S, u.side) ? PANIC : 1) * (u.side && under(S, 'barber') ? SHAVE : 1) * (1 + TALL * tower(u)) * (u.boss && S.flood ? 1 - WET * S.flood : 1) * (u.mode === 'kin' ? KIN : 1), defOf = (S, u) => cls(u).def * (has1(u, 'pair') && mates(S, u).length ? PAIR : 1) * (broken(S, u.side) ? PANIC : 1) * (isMad(u) ? TAUNT.def : 1) * (u.side && under(S, 'horn') ? HORN : 1);
   const proud = (S, u, v) => (cls(v).aloof && u.side !== v.side && !tower(u) && S.units.some((o) => o.side === u.side && cls(o).stack) ? ALOOF : 1); // 呂布只把疊羅漢放在眼裡；沒人會疊就不算
   // 第四卷：看場合加減的傷害
   const litAt = (S, p) => S.tiles.some((r, y) => r.some((t, x) => t.k === 'k' && dist(p, { x, y }) <= LIT));
@@ -440,7 +442,7 @@
   // 撞退：撞到人就像骨牌一路推下去；撞牆會痛，掉進水裡變落湯雞、晚點才輪到
   function knock(S, by, v, dmg, why) { const d = v.side === by.side ? Math.min(v.hp - 1, Math.round(dmg * 0.4)) : dmg; if (d > 0) hurt(S, v, d, why); }
   function push(S, by, v, dir, n, chain = new Set([v.id])) {
-    if (v.tied || v.locked) return; const [dx, dy] = DIRS[dir]; topple(S, v); if (S.ice) n = GLIDE; if (S.peace) v.away = awayFor(S, v);
+    if (v.tied || v.locked) return; const [dx, dy] = DIRS[dir]; topple(S, v); if (slick(S, v)) n = GLIDE; if (S.peace) v.away = awayFor(S, v);
     for (let i = 0; i < n && v.hp > 0; i++) {
       const x = v.x + dx, y = v.y + dy, t = tile(S, x, y), h = tile(S, v.x, v.y).h, w = unitAt(S, x, y);
       if (!t || shut(v, t) || t.h > h + 1 || (w && chain.has(w.id))) { knock(S, by, v, BUMP, '撞到了'); return; }
@@ -601,7 +603,7 @@
       if (S.peace) { push(S, u, v, u.face, 1); return; } // 只准推，不准打
       if (stageOf(S).grace && p.side === 2 && v.mode !== 'kin') { if (u.side) raise(S, -1, '手下偷襲，好丟臉', S.units.find((o) => o.k === stageOf(S).talk.to)); else gain(S, -1, '背後偷襲，沒風度', u); }
       if (a.right || rnd(S) * 100 < p.hit || cls(v).boat) { const crit = has1(u, 'crit') && a.right !== false && !S.steady && p.dmg > 0 && rnd(S) < CRIT, d = isMad(u) && u.weak ? scale(p.dmg, WEAK) : p.dmg; hurt(S, v, crit ? scale(d, CRIT_DMG) : d, p.side === 2 ? '背後偷襲' : '', { by: u.id, ...(crit ? { crit } : {}) }); } else emit(S, 'miss', { u: v.id }); feud(S, v, u);
-      if (S.ice && !S.over && v.hp > 0 && solid(v) && S.events.some((e) => e.t === 'hit' && e.u === v.id)) push(S, u, v, u.face, 1); // 冰上一打就滑
+      if (slick(S, v) && !S.over && v.hp > 0 && solid(v) && S.events.some((e) => e.t === 'hit' && e.u === v.id)) push(S, u, v, u.face, 1); // 冰上一打就滑
       checkEnd(S);
     },
     skill(S, a, u) {
@@ -750,10 +752,63 @@
     end(S, a, u) {
       if (u.prep) u.prep--; if (u.hold != null && --u.grasp <= 0) release(S, u);
       if (isMad(u)) { calm(S, u); u.feud = false; if (S.peace) u.away = 1; } else if (u.away) u.away--; if (u.lost) u.lost--; if (u.yawn) u.yawn--; if (u.hoarse) u.hoarse--;
-      if (a.face !== undefined) u.face = a.face; u.ct = Math.min(u.ct, 99) - endCost(S) + (u.hurry || 0); u.hurry = 0; if (a.drunk) emit(S, 'snooze', { u: u.id }); if (u.ct < 0) u.ct = 0;
+      if (a.face !== undefined) u.face = a.face; u.ct = Math.min(u.ct, 99) - endCost(S) + (u.hurry || 0); u.hurry = 0; u.slow = false; u.bait = null; if (a.drunk) emit(S, 'snooze', { u: u.id }); if (u.ct < 0) u.ct = 0;
       if (u.again) { u.again = false; u.ct = Math.max(100, ...alive(S).filter((o) => o !== u).map((o) => o.ct + 1)); if (u.hp > 0) emit(S, 'again', { u: u.id }); }
       emit(S, 'face', { u: u.id, face: u.face }); if (!S.over) checkEnd(S); if (!S.over) advance(S);
     },
+  };
+  // ---- 錦囊卡：每場一張、用一次，不佔行動。效果多半落在全地圖的敵人身上 ----
+  const under = (S, k) => !!S.spell && S.spell[k] >= S.round; // 持續到下一輪結束的效果
+  const slick = (S, v) => !!S.ice || (!!v.side && under(S, 'wax'));
+  function fade(S) { for (const k in S.spell || {}) if (S.spell[k] < S.round) { delete S.spell[k]; emit(S, 'fade', { k }); } }
+  const targets = (S) => alive(S, 1).filter((v) => cls(v).speed && solid(v) && !v.tied && !v.locked), pals = (S) => alive(S, 0).filter((u) => cls(u).speed);
+  const delay = (S, v, n) => { v.ct -= n; }, hush = (S, v) => { S.charges = S.charges.filter((c) => c.unit !== v.id); };
+  const spot = (S, k, p) => (k === 'straw' ? free(S, p) && tile(S, p.x, p.y).k !== 'w' && !tile(S, p.x, p.y).fire && targets(S).some((v) => dist(v, p) <= 12) : !terr(tile(S, p.x, p.y)).block);
+  const cardTiles = (S) => (S.card && KC.cards.LIST[S.card].pick === 'tile' ? each(S, (x, y) => spot(S, S.card, { x, y })) : []);
+  const jealous = (S) => { const l = targets(S); return l.map((v) => [v, l.filter((o) => o !== v && dist(o, v) <= 2).sort((a, b) => dist(a, v) - dist(b, v) || a.id - b.id)[0]]).filter((p) => p[1]); };
+  // 現在能不能用；不能就回傳原因
+  function cardWhy(S) {
+    if (!S.card || S.spent || !CARD[S.card]) return '用過了'; if (S.active === null || active(S).side || isMad(active(S))) return '還沒輪到'; if (S.flop) return '剛剛答錯，下一位再試'; const l = targets(S), k = S.card, mine = pals(S);
+    if (k === 'treats') return mine.some((u) => u.hp < u.max) ? '' : '大家體力都滿的'; if (k === 'garlic') return mine.some((u) => u.ki < MAX_KI) ? '' : '大家的氣都滿了'; if (k === 'boots') return '';
+    if (k === 'gale') return l.length + mine.filter(solid).length > 1 ? '' : '人太少了'; if (!l.length) return '場上沒有敵人'; if (k === 'order') return l.length > 1 ? '' : '只剩一個敵人'; if (k === 'vinegar') return jealous(S).length ? '' : '敵人站得太散'; return '';
+  }
+  const sway = (S, l) => { l = l.map((u) => [rnd(S), u]).sort((a, b) => a[0] - b[0]).map((o) => o[1]); const at = l.map((u) => ({ x: u.x, y: u.y })); l.forEach((u, i) => Object.assign(u, at[(i + 1) % l.length])); return l.map((u) => ({ u: u.id, x: u.x, y: u.y })); };
+  const ids = (l) => l.map((v) => v.id), last = (S, k) => { S.spell = { ...S.spell, [k]: S.round + 1 }; };
+  const CARD = {
+    fan(S, l, a) { const [dx, dy] = DIRS[a.dir]; emit(S, 'blow', { dir: a.dir }); l.sort((p, q) => (q.x - p.x) * dx + (q.y - p.y) * dy).forEach((v) => { if (v.hp > 0) push(S, { side: 0 }, v, a.dir, 2); }); }, // 最下風的先飛，才不會互相擋住
+    grump(S, l) { l.forEach((v) => delay(S, v, GRUMP)); emit(S, 'mark', { list: ids(l), text: '嚇到！晚點行動' }); },
+    stale(S, l) { l.forEach((v) => { v.sick = 2; }); emit(S, 'mark', { list: ids(l), text: '肚子好痛！' }); },
+    peel(S, l) { l.forEach((v) => { v.slow = true; }); emit(S, 'mark', { list: ids(l), text: '只能走一步' }); },
+    order(S, l) { emit(S, 'gale', { list: sway(S, l), order: true }); },
+    horn(S, l) { last(S, 'horn'); emit(S, 'mark', { list: ids(l), text: '防禦下降' }); },
+    barber(S, l) { last(S, 'barber'); emit(S, 'mark', { list: ids(l), text: '攻擊下降' }); },
+    itch(S, l) { l.forEach((v) => { v.ki = 0; hush(S, v); delay(S, v, SCRATCH); }); emit(S, 'mark', { list: ids(l), text: '好癢！氣沒了' }); },
+    lids(S, l) { emit(S, 'lids', { list: ids(l) }); l.forEach((v) => hurt(S, v, LID, '鍋蓋砸中')); },
+    treats(S) { feed(S, TREAT); },
+    vinegar(S) { for (const [v, o] of jealous(S)) if (v.hp > 0 && o.hp > 0) { v.face = dirTo(v, o); emit(S, 'jealous', { u: v.id, v: o.id, face: v.face }); hurt(S, o, SOUR, '吃醋'); } },
+    dope(S, l) { const nod = l.filter((v) => !v.boss), big = l.filter((v) => v.boss); nod.forEach((v) => { v.doze = true; hush(S, v); }); big.forEach((v) => delay(S, v, NUMB)); if (nod.length) emit(S, 'mark', { list: ids(nod), text: '睡著了，少一回合' }); if (big.length) emit(S, 'mark', { list: ids(big), text: '好睏⋯⋯晚點行動' }); },
+    magnet(S, l, a) {
+      const list = []; l.sort((p, q) => dist(p, a) - dist(q, a)).forEach((v) => {
+        const path = [[v.x, v.y]]; for (let i = 0; i < 2; i++) { const p = DIRS.map(([dx, dy]) => ({ x: v.x + dx, y: v.y + dy })).filter((q) => free(S, q) && tile(S, q.x, q.y).k !== 'w' && dist(q, a) < dist(v, a) && Math.abs(tile(S, q.x, q.y).h - tile(S, v.x, v.y).h) <= 2).sort((p1, p2) => Math.abs(p2.x - a.x) + Math.abs(p2.y - a.y) - Math.abs(p1.x - a.x) - Math.abs(p1.y - a.y) || tile(S, p1.x, p1.y).fire - tile(S, p2.x, p2.y).fire)[0]; if (!p) break; v.x = p.x; v.y = p.y; path.push([p.x, p.y]); }
+        if (path.length > 1) list.push({ u: v.id, path });
+      }); emit(S, 'pull', { x: a.x, y: a.y, list }); list.forEach((o) => fall(S, S.units[o.u]));
+    },
+    straw(S, l, a) { const c = CLASSES.dummy, id = S.units.length, hp = Math.round(c.hp * (S.easy ? EASY_HP : 1)); S.units.push({ id, k: 'dummy', side: 0, x: a.x, y: a.y, mode: '', name: '稻草人', hp, max: hp, ki: 0, ct: 0, face: 1, leader: false, boss: false }); l.forEach((v) => { v.bait = id; }); emit(S, 'scarecrow', { v: id, x: a.x, y: a.y, list: ids(l) }); },
+    wax(S, l) { last(S, 'wax'); emit(S, 'mark', { list: ids(l), text: '腳底好滑！' }); },
+    boots(S) { last(S, 'boots'); emit(S, 'mark', { list: ids(pals(S)), text: '多走 2 步！', good: true }); },
+    garlic(S) { const l = pals(S).filter((u) => u.ki < MAX_KI); l.forEach((u) => { u.ki++; }); emit(S, 'mark', { list: ids(l), text: '氣 +1', good: true }); },
+    geese(S, l) {
+      const list = l.map((v) => { const open = [0, 1, 2, 3].map((d) => [rnd(S), d]).sort((a, b) => a[0] - b[0]).map((o) => o[1]), d = open.find((s) => { const p = { x: v.x + DIRS[s][0], y: v.y + DIRS[s][1] }; return free(S, p) && tile(S, p.x, p.y).h <= tile(S, v.x, v.y).h + 1; }); return { v, d: d === undefined ? open[0] : d }; });
+      emit(S, 'geese', { list: list.map((o) => ({ u: o.v.id, d: o.d })) }); list.forEach(({ v, d }) => { hurt(S, v, PECK, '被鵝啄'); if (v.hp > 0) push(S, { side: 0 }, v, d, 1); });
+    },
+    bun(S, l) { const c = { x: Math.floor(S.w / 2), y: Math.floor(S.h / 2) }; emit(S, 'bun', c); l.sort((a, b) => dist(b, c) - dist(a, c)).forEach((v) => { hurt(S, v, THUD, '被饅頭震飛'); if (v.hp > 0) push(S, { side: 0 }, v, dirTo(c, v), 1); }); feed(S, CRUMB); },
+    gale(S, l) { emit(S, 'gale', { list: sway(S, [...l, ...pals(S).filter(solid)]) }); },
+  };
+  const feed = (S, n) => pals(S).filter((u) => u.hp < u.max).forEach((u) => { const amt = Math.min(n, u.max - u.hp); u.hp += amt; emit(S, 'heal', { u: u.id, amt, hp: u.hp }); });
+  ACT.card = (S, a, u) => { // 答錯卡片還在，但這回合不能再試
+    const why = cardWhy(S), pick = KC.cards.LIST[S.card] && KC.cards.LIST[S.card].pick; must(!why, why); must(pick !== 'dir' || [0, 1, 2, 3].includes(a.dir), '先選方向'); must(pick !== 'tile' || has(cardTiles(S), a), '那裡不能放');
+    answer(S, { ...a, type: 'taunt' }, u); if (a.right === false) { S.flop = true; emit(S, 'fizzle', { u: u.id, k: S.card }); return; }
+    S.spent = true; S.prev = null; emit(S, 'card', { u: u.id, k: S.card }); CARD[S.card](S, targets(S), a); S.units.forEach((v) => { if (tower(v)) v.tower.forEach((id) => { S.units[id].x = v.x; S.units[id].y = v.y; }); });
   };
   function act(S, a) {
     must(!S.over, '戰鬥已結束'); must(ACT[a.type], '未知行動'); S.events = []; if (S.fell && a.type !== 'end') return S.events; // 掉進坑裡，後面的動作都做不了
@@ -763,5 +818,5 @@
     if (S.over) S.active = null;
     return S.events;
   }
-  KC.engine = { LEVELS, levels, total, perks, lampsOn, inValley, canGuide, pitTiles, untieTiles, dareTiles, canQin, canSweep, canTwist, giftTiles, fuseTiles, oilTiles, GUIDE, TWIST, SWEEP, isDummy, litAt, veil, decoyTiles, lightTiles, snuffTiles, damTiles, canGrip, canWail, canFlag, canCover, canSplash, hostOf, LIT, WAIL, LURE, HIGH, SPLASH, GUARD, shut, within, canRoar, canTurn, canDrum, canPray, canLaunch, talkTo, canBow, canDebate, debateTiles, debateLines, topicOf, canShed, ROAR, SIDE, SIGHT, askTiles, canProbe, torchTiles, canBeg, canLeap, canFeint, canNap, canCower, NEED, NAP, riding, tower, stackTiles, canStack, rivalOf, bluffTiles, bluffLines, shotLine, canShoot, gateTiles, on, isMad, canTaunt, tauntTiles, tauntLines, rehearse, skillBreaks, canBlind, broken, liftTiles, canLift, throwTiles, tossTiles, throwPlan, tossPlan, create, act, active, alive, unitAt, tile, terr, cls, dist, dirTo, reach, pathOf, attackTiles, skillTiles, skillArea, skillVictims, predict, forecast, rnd, COST, MAX_KI, FIRE_DMG, COMBO, forceOf, scale };
+  KC.engine = { cardWhy, cardTiles, targets, under, LEVELS, levels, total, perks, lampsOn, inValley, canGuide, pitTiles, untieTiles, dareTiles, canQin, canSweep, canTwist, giftTiles, fuseTiles, oilTiles, GUIDE, TWIST, SWEEP, isDummy, litAt, veil, decoyTiles, lightTiles, snuffTiles, damTiles, canGrip, canWail, canFlag, canCover, canSplash, hostOf, LIT, WAIL, LURE, HIGH, SPLASH, GUARD, shut, within, canRoar, canTurn, canDrum, canPray, canLaunch, talkTo, canBow, canDebate, debateTiles, debateLines, topicOf, canShed, ROAR, SIDE, SIGHT, askTiles, canProbe, torchTiles, canBeg, canLeap, canFeint, canNap, canCower, NEED, NAP, riding, tower, stackTiles, canStack, rivalOf, bluffTiles, bluffLines, shotLine, canShoot, gateTiles, on, isMad, canTaunt, tauntTiles, tauntLines, rehearse, skillBreaks, canBlind, broken, liftTiles, canLift, throwTiles, tossTiles, throwPlan, tossPlan, create, act, active, alive, unitAt, tile, terr, cls, dist, dirTo, reach, pathOf, attackTiles, skillTiles, skillArea, skillVictims, predict, forecast, rnd, COST, MAX_KI, FIRE_DMG, COMBO, forceOf, scale };
 })();

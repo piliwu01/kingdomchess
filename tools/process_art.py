@@ -118,6 +118,11 @@ ICONS = {
     'icons20': 'sk-huangcy sk-stonie sk-menghuo sk-zhurong sk-manbing sk-elephant sk-zhaoold sk-hande sk-hanson sk-sima sk-simason sk-sweeper',
     'icons21': 'sk-woodox sk-kongold sk-jiangwei tea st-bazhen st-chuqin st-qiqin st-fengming st-kongcheng st-muniu st-shangfang st-wuzhang',
     'icons22': 'star star0 wrong album class learned',
+    'icons23': 'cloud victory stop',
+    'cards1': 'card-fan card-grump card-stale card-peel card-order card-horn',
+    'cards2': 'card-barber card-itch card-lids card-treats card-vinegar card-dope',
+    'cards3': 'card-magnet card-straw card-wax card-boots card-garlic card-geese',
+    'cards4': 'card-bun card-gale cardback pouch shard ticket',
 }
 
 def ui(im, name, width):
@@ -129,9 +134,9 @@ def icons(name):
     im = key(Image.open(RAW / f'{name}.png'))
     if name == 'icons21': # 第三排畫得偏高：照空隙重新分成三等高的列
         cut, o = (0, 320, 655, im.height), Image.new('RGBA', (im.width, 1152)); [o.paste(im.crop((0, cut[i], im.width, cut[i+1])), (0, 384*i)) for i in range(3)]; im = o
-    for c, n in zip(cells(im, *((2, 1) if name == 'icons7' else (3, 2) if name == 'icons22' else (2, 2) if name in ('icons5', 'icons6') else (4, 3))), ICONS[name].split()):
-        c = c.crop(solid(c).getbbox()); s = max(c.size); sq = Image.new('RGBA', (s, s)); sq.paste(c, ((s-c.width)//2, (s-c.height)//2))
-        sq.resize((160, 160), Image.LANCZOS).save(OUT / 'ui' / f'{n}.webp', quality=90, method=4)
+    for c, n in zip(cells(im, *((2, 1) if name == 'icons7' else (3, 1) if name == 'icons23' else (3, 2) if name == 'icons22' or name.startswith('cards') else (2, 2) if name in ('icons5', 'icons6') else (4, 3))), ICONS[name].split()):
+        c = c.crop(solid(c).getbbox()); s = max(c.size); sq = Image.new('RGBA', (s, s)); sq.paste(c, ((s-c.width)//2, (s-c.height)//2)); z = 320 if n.startswith('card') or n == 'cloud' else 160
+        sq.resize((z, z), Image.LANCZOS).save(OUT / 'ui' / f'{n}.webp', quality=90, method=4)
         if n == 'sk-strawboat': [sq.resize((160, 160), Image.LANCZOS).save(OUT / f'ui/sk-{k}.webp', quality=90, method=4) for k in ('kmboat', 'lsboat')]
         if n == 'charm': sq.resize((160, 160), Image.LANCZOS).save(OUT / 'ui/sk-diaochan.webp', quality=90, method=4) # 離間就是貂蟬的絕招
 
@@ -140,7 +145,7 @@ def frames():
     for c, n in zip(cells(key(Image.open(RAW / 'portrait.png')), 2, 1), ('p-blue', 'p-red')): ui(c, n, 200)
     ui(key(Image.open(RAW / 'panic.png')), 'panic', 160); ui(key(Image.open(RAW / 'panel.png')), 'f-panel', 640); ui(key(Image.open(RAW / 'logo.png')), 'logo', 900)
 
-JOBS = [(sprite, 'props', 4, 2, 260), (sprite, 'props2', 4, 2, 260, 'props', 8), (sprite, 'props3', 4, 2, 260, 'props', 16), (sprite, 'props4', 4, 2, 260, 'props', 24), (sprite, 'props5', 4, 2, 260, 'props', 32), (sprite, 'props6', 4, 2, 260, 'props', 40), (whole, 'ground6', 384), (sprite, 'fx', 3, 2, 340), (sprite, 'fxt', 3, 2, 340), (sprite, 'hayhead', 1, 1, 260), (sprite, 'smash', 1, 1, 340), (sprite, 'bento', 1, 1, 220), (sprite, 'worn', 3, 1, 260), (sprite, 'tag', 2, 3, 420), (panels, 'ground', 3, 2, 384), (panels, 'story', 2, 2, 768),
+JOBS = [(sprite, 'props', 4, 2, 260), (sprite, 'props2', 4, 2, 260, 'props', 8), (sprite, 'props3', 4, 2, 260, 'props', 16), (sprite, 'props4', 4, 2, 260, 'props', 24), (sprite, 'props5', 4, 2, 260, 'props', 32), (sprite, 'props6', 4, 2, 260, 'props', 40), (whole, 'ground6', 384), (whole, 'map1', 1536), (whole, 'map1t', 1024), (whole, 'map2', 1536), (whole, 'map2t', 1024), (whole, 'map3', 1536), (whole, 'map3t', 1024), (whole, 'map4', 1536), (whole, 'map4t', 1024), (whole, 'map5', 1536), (whole, 'map5t', 1024), (sprite, 'fx', 3, 2, 340), (sprite, 'fxt', 3, 2, 340), (sprite, 'hayhead', 1, 1, 260), (sprite, 'smash', 1, 1, 340), (sprite, 'bento', 1, 1, 220), (sprite, 'worn', 3, 1, 260), (sprite, 'tag', 2, 3, 420), (panels, 'ground', 3, 2, 384), (panels, 'story', 2, 2, 768),
         (panels, 'scenes1', 2, 2, 768, '_'), (panels, 'scenes2', 2, 2, 768, '_'), (panels, 'scenes3', 2, 2, 768, '_'), (panels, 'scenes6', 2, 2, 768, '_'), (panels, 'scenes7', 2, 2, 768, '_'), (panels, 'scenes8', 2, 2, 768, '_'), (panels, 'scenes9', 2, 2, 768, '_'), (panels, 'scenes10', 2, 2, 768, '_'), (panels, 'scenes11', 2, 2, 768, '_'), (whole, 'scene5', 1024), (cutout, 'faces12', 4, 2, 360), (cutout, 'faces13', 4, 2, 360), (cutout, 'faces10', 4, 2, 360), (cutout, 'faces11', 4, 2, 360), (cutout, 'faces7', 4, 2, 360), (cutout, 'faces8', 4, 2, 360), (cutout, 'faces9', 4, 2, 360), (cutout, 'faces5', 4, 2, 360), (cutout, 'faces6', 4, 2, 360), (cutout, 'faces3', 4, 2, 360), (cutout, 'faces4', 4, 2, 360), (cutout, 'faces1', 4, 2, 360), (cutout, 'faces2', 4, 2, 360), (whole, 'title', 1536), (whole, 'sky', 1536)]
 
 def only(names):

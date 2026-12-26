@@ -3,7 +3,7 @@
 // 第四關起，兩種玩家都懂當關重點（疊羅漢、離間、騙路⋯⋯），由 coach.js 決定。
 // 用法 node tests/balance.js [每組局數] [quiz|play] [從第幾關] [到第幾關]；quiz 只測答題模式（不同答對率）
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
-require('../src/questions.js'); require('../src/data.js'); require('../src/engine.js'); require('../src/ai.js'); require('./coach.js');
+require('../src/questions.js'); require('../src/data.js'); require('../src/cards.js'); require('../src/engine.js'); require('../src/ai.js'); require('./coach.js');
 const any = (l) => l[Math.floor(Math.random() * l.length)];
 const { engine: E, ai, coach, data: D } = globalThis.KC, N = +process.argv[2] || 150;
 function novice(S) {
@@ -48,8 +48,9 @@ if (!isMainThread) {
   const { id, easy, rookie, n, full, p } = workerData, r = { id, easy, rookie, full, p, asked: 0, win: 0, turns: 0, stuck: 0 };
   for (let i = 0; i < n; i++) {
     const S = E.create(id, i * 97 + 1, easy, full ? undefined : D.rulesOf(id, process.env.AGAIN === '1')); // AGAIN=1：打贏過再來玩
+    const C = KC.cards, st = D.STAGES.find((s) => s.id === id), hand = C.IDS.filter((k) => C.fits(k, st)); if (process.env.CARD) S.card = process.env.CARD === 'any' ? hand[i % hand.length] || null : hand.includes(process.env.CARD) ? process.env.CARD : null; // CARD=any 或卡名：帶錦囊卡，第二輪起一有機會就用
     let t = 0;
-    while (!S.over && t < 400) { t++; for (const a of coach.plan(S, [ai.plan, novice, thrower, jeerer][rookie])) { if (S.over) break; if (E.riding(S.units[S.active]) && a.type !== 'end') continue; if (p !== undefined && E.active(S).side === 0 && ['attack', 'skill', 'throw', 'toss', 'shoot', 'bluff', 'roar', 'debate', 'drum', 'pray', 'launch', 'talk', 'shed', 'cower', 'decoy', 'light', 'grip', 'wail', 'flag', 'dam', 'cover', 'splash', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) { r.asked++; a.right = Math.random() < p; a.level = any(KC.questions.builtin).level; } E.act(S, a); const on = E.alive(S).map((u) => u.x + ',' + u.y); if (new Set(on).size !== on.length) throw new Error('單位重疊'); } }
+    while (!S.over && t < 400) { t++; if (S.card && !S.spent && S.round >= 2 && !E.active(S).side && !E.isMad(E.active(S)) && !E.riding(E.active(S)) && !E.cardWhy(S)) { const k = C.LIST[S.card].pick, l = E.cardTiles(S); if (k !== 'tile' || l.length) E.act(S, { type: 'card', ...(k === 'dir' ? { dir: any([0, 1, 2, 3]) } : k === 'tile' ? any(l) : {}), right: p === undefined ? true : Math.random() < p }); if (S.over) break; } for (const a of coach.plan(S, [ai.plan, novice, thrower, jeerer][rookie])) { if (S.over) break; if (E.riding(S.units[S.active]) && a.type !== 'end') continue; if (p !== undefined && E.active(S).side === 0 && ['attack', 'skill', 'throw', 'toss', 'shoot', 'bluff', 'roar', 'debate', 'drum', 'pray', 'launch', 'talk', 'shed', 'cower', 'decoy', 'light', 'grip', 'wail', 'flag', 'dam', 'cover', 'splash', 'guide', 'pit', 'untie', 'dare', 'qin', 'sweep', 'twist', 'gift', 'fuse', 'oil'].includes(a.type)) { r.asked++; a.right = Math.random() < p; a.level = any(KC.questions.builtin).level; } E.act(S, a); const on = E.alive(S).map((u) => u.x + ',' + u.y); if (new Set(on).size !== on.length) throw new Error('單位重疊'); } }
     if (!S.over) r.stuck++; else if (S.winner === 0) r.win++; r.turns += t;
   }
   parentPort.postMessage(r);

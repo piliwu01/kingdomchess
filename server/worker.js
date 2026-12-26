@@ -1,5 +1,6 @@
 // 共同帳號登入與雲端進度。帳密一律轉給題靈冒險後端（ACCOUNTS）驗證，這裡不存密碼。
 import '../src/extras.js'; // 錯題與星星的合併規則和前端共用
+import '../src/cards.js'; // 錦囊卡也是
 const X = globalThis.KC.extras, DAY = 86400000, KEEP = 180 * DAY; // 全班狀況：學生 180 天沒玩就自動刪除
 const COOKIE = 'quizspirit_raid_session', MAX = 1000000, UNION = ['done', 'learned'], LATEST = ['opt', 'save', 'bank'];
 class Fail extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
@@ -60,6 +61,7 @@ const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 const JOIN = {
   stars: { empty: {}, ok: (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 200 && Object.entries(v).every(([k, m]) => /^[a-z]{1,24}$/.test(k) && whole(m, 7)), join: X.mergeStars },
   wrong: { empty: [], ok: (v) => Array.isArray(v) && v.length <= X.MAX && v.every((e) => e && said(e.q, 300) && whole(e.n, 1e6) && whole(e.ok, X.LEARN) && whole(e.t, Date.now() + DAY)), join: X.mergeWrong },
+  cards: { empty: globalThis.KC.cards.fresh(), ok: globalThis.KC.cards.valid, join: globalThis.KC.cards.merge },
 };
 
 // 每個帳號一份，另有一份 school-bank 放全校題庫、一份 school-class 放全班狀況。過關與看過的教學取聯集，不會倒退；選項、中途存檔、題庫以最後送到的為準。

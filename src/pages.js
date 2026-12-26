@@ -1,7 +1,7 @@
 // 選單裡的三本：錯題本、圖鑑、全班狀況（老師）。彈窗與小工具由 ui.js 傳進來。
 (function () {
   const KC = globalThis.KC, X = KC.extras, Q = KC.questions, D = KC.data, VOL = '一二三四五';
-  KC.pages = ({ modal, close, esc, ic, picture, pool, book, done, account, Snd }) => {
+  KC.pages = ({ modal, close, esc, ic, picture, pool, book, done, account, Snd, deck }) => {
     const answer = (q) => `${Q.keep(q) ? `${'ABCD'[q.answer]}　` : ''}${Q.bare(q.options[q.answer])}`.trim();
     const body = (q) => `<p class="qw"><strong>${esc(q.q)}</strong></p>${picture(q)}<details><summary>看答案</summary><p>答案：<strong>${esc(answer(q))}</strong></p>${q.why ? `<p class="qw">${esc(q.why)}</p>` : ''}</details>`;
     const out = (s) => { s.querySelector('#px').onclick = close; };
@@ -27,6 +27,29 @@
       s.querySelector('#pb').onclick = () => album(vol, top); Snd.fx('good');
     }
 
+    // ---------- 錦囊卡 ----------
+    const C = KC.cards, art = (k) => `<img src="assets/ui/${k ? 'card-' + k : 'cardback'}.webp" alt="">`;
+    function cards(top = 0) {
+      const c = deck.get(), n = deck.left(), have = C.owned(c), full = C.full(c), more = C.PITY - C.dry(c);
+      const s = modal(`<h2>${ic('pouch')}錦囊卡</h2><p>打贏新的一關、拿到一顆新的星星、學會一題錯過的題目，<strong>各能抽一次</strong>。抽到的卡開打前可以帶一張上場。</p>
+        <div class="purse"><span>${ic('ticket')}還能抽 <b>${n}</b> 次</span><span>${ic('shard')}碎片 <b>${C.shards(c)}</b> 片</span><span>${have.size}／${C.IDS.length} 種</span></div>
+        ${full ? '<p><strong>全部收集到了！孔明想跟你要一張簽名。</strong></p>' : `<div class="row"><button class="go" id="d1" ${n ? '' : 'disabled'}>${ic('ticket')}<span>抽一次</span></button>${n > 1 ? `<button id="d9">${ic('ticket')}<span>連抽 ${Math.min(10, n)} 次</span></button>` : ''}</div><p><small>機率：${C.NAMES.map((t, i) => `${t} ${Math.round(C.ODDS[i] * 100)}%`).join('、')}。${more === 1 ? '下一次一定是稀有卡！' : `再抽 ${more} 次以內，一定有一張稀有卡。`}重複的卡變成 1 片碎片，${C.SWAP} 片可以換任何一張還沒有的卡。</small></p>`}
+        <div class="deck">${C.IDS.map((k) => `<button data-k="${k}" class="r${C.LIST[k].rar}${have.has(k) ? '' : ' none'}">${art(have.has(k) && k)}<span>${C.LIST[k].name}</span><small>${C.NAMES[C.LIST[k].rar]}</small></button>`).join('')}</div>
+        <div class="row"><button id="px" ${full || !n ? 'class="go"' : ''}>回選單</button></div>`);
+      s.scrollTop = top; out(s); s.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => oneCard(b.dataset.k, s.scrollTop); }); if (s.querySelector('#d1')) s.querySelector('#d1').onclick = () => pull(1); if (s.querySelector('#d9')) s.querySelector('#d9').onclick = () => pull(Math.min(10, deck.left()));
+    }
+    function pull(n) { // 先存檔再播動畫，中途關掉也不會少
+      const l = []; let c = deck.get(); for (let i = 0; i < n && deck.left(c) > 0 && !C.full(c); i++) { const r = C.draw(c); c = r.cards; l.push(r); } if (!l.length) return cards(); deck.set(c);
+      const left = deck.left(c), big = Math.max(...l.map((r) => C.LIST[r.id].rar)), again = left && !C.full(c);
+      const s = modal(`<h2>${'打開錦囊⋯⋯'}</h2><div class="drawn${l.length === 1 ? ' solo' : ''}">${l.map((r, i) => { const o = C.LIST[r.id]; return `<div class="r${o.rar}" style="--i:${i}"><div class="flip"><img class="bk" src="assets/ui/cardback.webp" alt="">${art(r.id)}</div><strong>${o.name}</strong><small>${C.NAMES[o.rar]}・${r.isNew ? '<b>新的！</b>' : '重複，變成碎片'}</small>${l.length === 1 ? `<p>${o.text}</p><p class="nick">${o.joke}</p>` : ''}</div>`; }).join('')}</div><div class="row">${again ? `<button class="go" id="d1">${ic('ticket')}<span>再抽一次（剩 ${left} 次）</span></button>` : ''}<button id="pb" ${again ? '' : 'class="go"'}>看我的卡</button></div>`);
+      Snd.fx('whoosh'); setTimeout(() => Snd.fx(big === 2 ? 'skill' : 'good'), 450); s.querySelector('#pb').onclick = () => cards(); if (again) s.querySelector('#d1').onclick = () => pull(1);
+    }
+    function oneCard(k, top) {
+      const c = deck.get(), o = C.LIST[k], got = C.owned(c).has(k), can = !got && C.shards(c) >= C.SWAP, st = D.STAGES.filter((x) => !C.fits(k, x));
+      const s = modal(`<div class="hero">${art(got && k)}<div><h2>${o.name}</h2><p class="nick">${C.NAMES[o.rar]}${got ? '' : '・還沒有'}</p><p>${o.text}</p>${got ? `<p>${o.joke}</p>` : ''}</div></div>${got && o.novel ? `<div class="real"><h3>書裡怎麼寫</h3><p>${o.novel}</p></div>` : ''}${st.length ? `<p><small>這些關卡不能帶：${st.map((x) => x.name).join('、')}</small></p>` : ''}<div class="row">${got ? '' : `<button id="sw" class="${can ? 'go' : ''}" ${can ? '' : 'disabled'}>${ic('shard')}<span>${can ? `用 ${C.SWAP} 片碎片換` : `還差 ${C.SWAP - C.shards(c)} 片碎片`}</span></button>`}<button id="pb" ${can ? '' : 'class="go"'}>回錦囊卡</button></div>`);
+      s.querySelector('#pb').onclick = () => cards(top); if (can) s.querySelector('#sw').onclick = () => { deck.set(C.swap(deck.get(), k)); Snd.fx('skill'); oneCard(k, top); };
+    }
+
     // ---------- 全班狀況（老師） ----------
     const taught = () => { const b = account.school.bank; return b ? (b.only ? b.list : [...b.list, ...Q.builtin]) : Q.builtin; }; // 學生現在用的題庫
     async function klass(cls = '', tab = 'wrong') {
@@ -43,6 +66,6 @@
       s.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => show(r, cls, b.dataset.tab, head); }); if (s.querySelector('#pc')) s.querySelector('#pc').onchange = (e) => klass(e.target.value, tab);
       if (N) { let sure = false; s.querySelector('#pd').onclick = async (e) => { const b = e.currentTarget; if (!sure) { sure = true; b.textContent = '清空所有班級，再按一次'; return; } b.disabled = true; try { await account.klass.clear(); klass('', tab); } catch (err) { b.disabled = false; sure = false; b.textContent = `沒有成功：${err.message}`; } }; }
     }
-    return { wrong, album, klass };
+    return { cards, wrong, album, klass };
   };
 })();

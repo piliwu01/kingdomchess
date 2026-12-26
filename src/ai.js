@@ -73,8 +73,8 @@
     if (u.mode === 'guard') return [{ type: 'end' }]; const l = R.filter((p) => p.cost > 0 && p.cost <= 3), p = l[Math.floor(luck(S, u, 5) * l.length)]; return [...(p ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }];
   }
   // 被罵到抓狂：不看火、不管別人，直直衝向罵他的人，打得到就打
-  function rage(S, u) {
-    const v = S.units[u.mad], D = distanceMap(S, u, [v]), home = { x: u.x, y: u.y }; let best = null;
+  function rage(S, u, id = u.mad) {
+    const v = S.units[id], D = distanceMap(S, u, [v]), home = { x: u.x, y: u.y }; let best = null;
     for (const p of E.reach(S, u)) {
       u.x = p.x; u.y = p.y; const hit = !u.carry && !(S.acted) && E.attackTiles(S, u).some((q) => q.x === v.x && q.y === v.y), s = (hit ? 200 : 0) - D[p.y][p.x] - p.cost * 0.05; if (!best || s > best.s) best = { s, p, hit };
     }
@@ -100,6 +100,7 @@
   function plan(S) {
     if (E.active(S).lost) return astray(S, E.active(S));
     if (E.isMad(E.active(S))) return rage(S, E.active(S));
+    const bait = E.active(S).bait; if (bait !== undefined && bait !== null && S.units[bait].hp > 0 && S.units[bait].side !== E.active(S).side) return rage(S, E.active(S), bait); // 稻草人的表情太過分
     if (stageOf(S).debate) return heckle(S, E.active(S));
     if (E.active(S).mode === 'kin' && stageOf(S).talk && stageOf(S).talk.rival) return salute(S, E.active(S));
     if (stageOf(S).valley && E.active(S).boss && !S.lit) return [{ type: 'end' }]; // 躲著不出來

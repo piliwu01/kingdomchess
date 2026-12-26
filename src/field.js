@@ -354,9 +354,44 @@
       }
       else if (e.t === 'freeze') { omen = null; ice = true; if (hooks.meter) hooks.meter(); banner('地板結冰了！一撞就滑！', '#cfe9ff', 44); const l = V.filter((v) => !v.gone && v.up === null); await tween(1100, (k) => l.forEach((v, i) => { v.spin = Math.sin(k * 16 + i) * 0.22 * (1 - k); v.ox = Math.sin(k * 13 + i * 2) * 9 * (1 - k); })); l.forEach((v) => { v.spin = v.ox = 0; }); await wait(300); }
       else if (e.t === 'gale') {
-        omen = null; if (hooks.meter) hooks.meter(); banner('大風吹——！', '#ffe27a', 56); const l = e.list.map((q) => ({ v: V[q.u], q, x: V[q.u].x, y: V[q.u].y, z: V[q.u].z })); if (l[0]) say(l[0].q.u, any(['我的位子呢？！', '誰推我！', '等等，我還沒準備好！']));
+        if (!e.order && !S.odd) omen = null; if (hooks.meter) hooks.meter(); banner(e.order ? '軍令如山，全體換位！' : '大風吹——！', '#ffe27a', e.order ? 42 : 56); const l = e.list.map((q) => ({ v: V[q.u], q, x: V[q.u].x, y: V[q.u].y, z: V[q.u].z })); if (l[0]) say(l[0].q.u, any(['我的位子呢？！', '誰推我！', '等等，我還沒準備好！']));
         await tween(1500, (k) => l.forEach((f, i) => { const m = k * k * (3 - 2 * k); f.v.x = f.x + (f.q.x - f.x) * m; f.v.y = f.y + (f.q.y - f.y) * m; f.v.z = f.z + (hAt(f.q.x, f.q.y) - f.z) * m; f.v.lift = Math.sin(k * Math.PI) * (110 + (i % 3) * 30); f.v.spin = k * Math.PI * 4 * (i % 2 ? 1 : -1); }));
         l.forEach((f) => { Object.assign(f.v, { x: f.q.x, y: f.q.y, z: hAt(f.q.x, f.q.y), lift: 0, spin: 0 }); burst(1, f.q.x, f.q.y, 80, 320); }); if (!calm) await shake(); await wait(400);
+      }
+      // ---- 錦囊卡 ----
+      else if (e.t === 'card') { // 卡片飛出來亮相，再看效果
+        const c = KC.cards.LIST[e.k], im = img['ui/card-' + e.k]; if (hooks.meter) hooks.meter(); say(e.u, '錦囊在此！'); await wait(500); KC.sound.fx('skill');
+        add(1700, (k) => { ctx.setTransform(1, 0, 0, 1, 0, 0); const s = Math.min(cv.width, cv.height) * 0.4 * (k < 0.18 ? k / 0.18 : 1 + 0.03 * Math.sin(k * 14)), x = cv.width / 2, y = inset + (cv.height - inset) * 0.42; ctx.globalAlpha = Math.min(1, (1 - k) * 6); const g = ctx.createRadialGradient(x, y, 0, x, y, s * 0.95); g.addColorStop(0, 'rgba(255,236,150,.95)'); g.addColorStop(1, 'rgba(255,197,61,0)'); ctx.fillStyle = g; ctx.fillRect(x - s, y - s, s * 2, s * 2); if (im && im.naturalWidth) ctx.drawImage(im, x - s / 2, y - s / 2, s, s); label(`${c.name}！`, x, y + s * 0.66, Math.min(50 * Math.min(devicePixelRatio || 1, 2), (cv.width * 0.86) / (c.name.length + 1)), '#ffe27a'); }); await wait(1650);
+      }
+      else if (e.t === 'fizzle') { say(e.u, any(['咦？打不開。', '線頭在哪裡？', '孔明，你綁太緊了！'])); popIcon(u, 'ui/pouch', 1100, 62); floatText(u, '錦囊還在，等一下再試', '#cfe9ff', 26, 0, 30); await wait(900); }
+      else if (e.t === 'fade') { if (hooks.meter) hooks.meter(); }
+      else if (e.t === 'mark') { // 同時在每個人頭上標出效果
+        const l = e.list.map((id) => V[id]).filter((v) => v && !v.gone); l.forEach((v, i) => { floatText(v, e.text, e.good ? '#8cf07a' : '#ffc53d', 24, (i % 3) * 90); if (S.card) popIcon(v, 'ui/card-' + S.card, 1200, 46); }); KC.sound.fx(e.good ? 'up' : 'down'); if (hooks.meter) hooks.meter();
+        if (!e.good) await tween(900, (k) => l.forEach((v, i) => { v.ox = Math.sin(k * 40 + i) * 5 * (1 - k); v.lift = Math.abs(Math.sin(k * 9)) * 16 * (1 - k); })); else await wait(700); l.forEach((v) => { v.ox = v.lift = 0; }); await wait(350);
+      }
+      else if (e.t === 'sick') { u.hp = e.hp; hpNow(u); say(e.u, any(['廁所在哪裡？！', '我的肚子⋯⋯咕嚕嚕⋯⋯', '那個便當，是誰給的！'])); floatText(u, '-' + e.dmg, '#b4ec6a', 30); await tween(600, (k) => { u.ox = Math.sin(k * 34) * 5; }); u.ox = 0; await wait(250); }
+      else if (e.t === 'blow') {
+        const [dx, dy] = KC.data.DIRS[e.dir], o = at(0, 0, 0), q = at(dx, dy, 0), len = Math.hypot(q.x - o.x, q.y - o.y), ux = (q.x - o.x) / len, uy = (q.y - o.y) / len, c = pos((S.w - 1) / 2, (S.h - 1) / 2); KC.sound.fx('gust');
+        add(1000, (k) => { ctx.globalAlpha = Math.min(1, (1 - k) * 3) * 0.75; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#f4fbff'; for (let i = 0; i < 12; i++) { const s = -620 + ((k * 1300 + i * 223) % 1240), w = (i - 5.5) * 62, x = c.x + ux * s - uy * w, y = c.y + uy * s + ux * w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + ux * 60 - uy * 14, y + uy * 60 + ux * 14, x + ux * 130, y + uy * 130); ctx.stroke(); } }); await wait(650);
+      }
+      else if (e.t === 'lids') {
+        const l = e.list.map((id) => V[id]); KC.sound.fx('whoosh'); add(560, (k) => l.forEach((v, i) => { const p = pos(v.x, v.y); ctx.save(); ctx.translate(p.x, p.y - 70 - 520 * (1 - k * k)); ctx.rotate(Math.sin(k * 18 + i) * 0.4); const im = img['ui/card-lids']; if (im.naturalWidth) ctx.drawImage(im, -32, -32, 64, 64); ctx.restore(); })); await wait(550); banner('鏘鏘鏘鏘——！', '#fff', 48); l.forEach((v) => burst(1, v.x, v.y, 100, 380)); if (!calm) await shake(); group = true;
+      }
+      else if (e.t === 'jealous') { const v = V[e.v]; u.face = e.face; u.pose = 1; say(e.u, any(JEALOUS_SAY)); popIcon(u, 'ui/card-vinegar', 900, 48); await tween(320, (k) => { u.ox = Math.sin(k * Math.PI) * 18; }); u.ox = 0; burst(1, v.x, v.y, 110, 420); }
+      else if (e.t === 'pull') {
+        const p = pos(e.x, e.y), im = img['ui/card-magnet'], l = e.list.map((o) => ({ v: V[o.u], a: o.path[0], b: o.path[o.path.length - 1] })); KC.sound.fx('charge'); add(1500, (k) => { const s = 110 * Math.min(1, k * 6); ctx.globalAlpha = Math.min(1, (1 - k) * 5); if (im.naturalWidth) ctx.drawImage(im, p.x - s / 2 + Math.sin(k * 60) * 3, p.y - 110 - s / 2, s, s); }); await wait(450);
+        if (l[0]) say(l[0].v.id, any(['我的頭盔在拉我！', '誰！誰在拉我褲帶！', '停不下來——！'])); await tween(700, (k) => l.forEach(({ v, a, b }) => { const m = k * k; v.x = a[0] + (b[0] - a[0]) * m; v.y = a[1] + (b[1] - a[1]) * m; v.z = hAt(...a) + (hAt(...b) - hAt(...a)) * m; v.spin = Math.sin(k * Math.PI) * 0.5; })); l.forEach(({ v, b }) => Object.assign(v, { x: b[0], y: b[1], z: hAt(...b), spin: 0 })); if (!l.length) floatText(e, '吸不動！', '#cfe9ff', 30); await wait(350);
+      }
+      else if (e.t === 'scarecrow') {
+        const v = (V[e.v] = view(S.units[e.v])); Object.assign(v, { x: e.x, y: e.y, z: hAt(e.x, e.y), hp: v.max, scale: 0.1, gone: false }); burst(2, e.x, e.y, 130, 520, 'fxt'); await tween(420, (k) => { v.scale = 0.1 + 0.9 * k; v.spin = Math.sin(k * Math.PI * 3) * 0.2; }); v.scale = 1; v.spin = 0; say(e.v, '（吐舌頭）'); await wait(700);
+        const l = e.list.map((id) => V[id]); l.forEach((o) => popIcon(o, 'ui/mad', 1300, 50)); if (l[0]) say(l[0].id, any(['它在笑我！', '一根稻草也敢囂張！', '別攔我！'])); await wait(1100);
+      }
+      else if (e.t === 'geese') {
+        const l = e.list.map((o) => { const v = V[o.u], [dx, dy] = KC.data.DIRS[o.d]; return { v, x: v.x, y: v.y, z: v.z, dx, dy, d: o.d }; }); banner('嘎嘎嘎嘎嘎——！', '#fff', 52); KC.sound.fx('panic'); await tween(1100, (k) => { flock = l.map((o, i) => ({ x: o.x - o.dx * (5 * (1 - k) + 0.6), y: o.y - o.dy * (5 * (1 - k) + 0.6), z: o.z, dir: o.d, hop: Math.abs(Math.sin(k * 24 + i * 1.3)) * 20 })); }); flock = null; group = true;
+      }
+      else if (e.t === 'bun') {
+        const p = pos(e.x, e.y), im = img['ui/card-bun']; add(1500, (k) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(18,16,40,${0.5 * Math.min(1, k * 4, (1 - k) * 5)})`; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }); add(1200, (k) => { ctx.fillStyle = `rgba(20,14,10,${0.45 * k})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, 130 * k, 58 * k, 0, 0, 7); ctx.fill(); }); banner('那是什麼？！', '#fff', 48); await wait(900); KC.sound.fx('whoosh');
+        add(1500, (k) => { const f = Math.min(1, k / 0.3), y = k < 0.3 ? -700 * (1 - f * f) : -Math.abs(Math.sin((k - 0.3) * 9)) * 60 * (1 - k); ctx.globalAlpha = Math.min(1, (1 - k) * 5); const h = k < 0.3 ? 0.66 : 1; /* 還沒落地，先不畫地上的裂痕 */ if (im.naturalWidth) ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight * h, p.x - 130, p.y - 215 + y, 260, 260 * h); }); await wait(450); burst(1, e.x, e.y, 360, 600); burst(5, e.x, e.y, 300, 700, 'fxt'); if (!calm) await shake(); banner('轟——！好香！', '#ffe27a', 54); await wait(300); group = true;
       }
       else if (e.t === 'call') { const v = V[e.v]; if (hooks.meter) hooks.meter(); u.face = e.face; u.pose = 1; say(e.u, '天下英雄——就是你！'); await tween(1100, (k) => { u.scale = 1 + Math.sin(k * Math.PI) * 0.3; }); u.scale = 1; popIcon(v, 'ui/alert', 1300, 64); say(e.v, e.hit ? '（完了，指到我了！）' : v.k === 'zhangfei' ? '嘿嘿，俺早就知道！' : '承讓。關某的鬍子確實很英雄。'); await tween(900, (k) => { v.lift = Math.abs(Math.sin(k * 9)) * 22; }); v.lift = 0; await wait(500); }
       else if (e.t === 'sneeze') {
@@ -504,10 +539,12 @@
   function view(u) {
     return ({ id: u.id, guise: !!u.guise, k: u.k, side: u.side, x: u.x, y: u.y, z: S.tiles[u.y][u.x].h, face: u.face, hp: u.hp, max: u.max, leader: u.leader, boss: u.boss, skin: u.shed ? 'caobare' : '', robe: !!u.robe, hid: !!u.hid, hoarse: !!u.hoarse, load: (u.load || [0, 0]).slice(), turned: !!u.turned, carry: u.carry || '', hot: !!u.hot, hay: !!u.hay, mad: KC.engine.isMad(u), up: KC.engine.riding(u) ? u.up : null, held: S.units.some((o) => o.hold === u.id), cry: !!u.cry, fury: !!u.fury, brace: !!u.brace, tied: !!u.tied, locked: !!u.locked, stuck: u.trap ? '拉我上去！' : '', fade: 0, pose: 0, lift: 0, ox: 0, spin: 0, scale: 1, gone: u.hp <= 0 || !!u.safe });
   }
+  // 帶了錦囊卡，多抓那張卡要用的圖
+  const cardArt = (k) => (k ? ['ui/card-' + k, 'ui/pouch', 'ui/sleep', ...(k === 'straw' ? poses('dummy') : k === 'geese' ? poses('goose') : [])] : []);
   async function setup(state, dark, step) {
     S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; auto = true; panX = panY = toX = toY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles)); weird();
     V = S.units.map(view);
-    const c = cast(stg(), tiles, V), keep = new Set([...c.first, ...c.rest]); for (const n in img) if (!keep.has(n)) { delete img[n]; delete coming[n]; } // 上一關的圖放掉，平板才不會越玩越卡
+    const c = cast(stg(), tiles, V); if (S.card) c.first.push(...cardArt(S.card)); const keep = new Set([...c.first, ...c.rest]); for (const n in img) if (!keep.has(n)) { delete img[n]; delete coming[n]; } // 上一關的圖放掉，平板才不會越玩越卡
     await load(c.first, { step }); load(c.rest); resize();
   }
   // 動畫中途出錯時，把畫面直接對齊規則狀態，讓戰鬥能接著打
@@ -552,5 +589,5 @@
     zoom = z; auto = false; [toX, toY] = zoom <= 1 ? [0, 0] : bound(ox - (ox - toX) * r, oy - (oy - toY) * r); panX = toX; panY = toY;
   }
   const toSet = (l) => (l ? new Set(l.map((p) => p.x + ',' + p.y)) : null);
-  KC.field = { init, setup, preload, sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
+  KC.field = { init, setup, preload, deal: (k) => load(cardArt(k)), sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
 })();

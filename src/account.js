@@ -1,8 +1,8 @@
 // 登入狀態與進度同步。沒登入時存檔用原本的鍵；登入後每個帳號各有一份，共用平板不會混在一起。
 (function () {
-  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong'], WAIT = 12000, BIG = 800000;
+  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong', 'cards'], WAIT = 12000, BIG = 800000;
   const raw = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } } };
-  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong }; // 兩邊合起來、不會倒退的進度
+  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong, cards: KC.cards.merge }; // 兩邊合起來、不會倒退的進度
   let who = raw.get(WHO), timer = 0, flying = null, edits = 0; // who：{ key, name, role }
   const A = (KC.account = { ready: false, online: false, mustChange: false, note: '', onchange() {} });
   Object.defineProperty(A, 'who', { get: () => who });
