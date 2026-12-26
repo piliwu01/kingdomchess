@@ -84,17 +84,17 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 /* 三顆星 */
 .stars{display:inline-flex;vertical-align:middle;gap:1px}.stage .stars .ic,.stage button .stars .ic:first-child{width:21px;height:21px;margin:0}.aims{list-style:none;padding:0!important;display:grid;gap:4px}.aims li{display:flex;align-items:center;gap:8px;font-weight:700}.aims .ic{width:32px;height:32px}.aims b{color:var(--red)}
 /* 錯題本、圖鑑、全班 */
-.books{flex-wrap:nowrap}.books button{flex:1;min-width:0;white-space:nowrap}.books small{font-size:13px}.books small .ic{width:16px;height:16px;display:inline-block;vertical-align:-3px;margin-right:2px}#sheet h2>.ic{width:44px;height:44px;vertical-align:middle;margin-right:6px}
+#sheet h2>.ic{width:44px;height:44px;vertical-align:middle;margin-right:6px}
 .tabs{display:flex;gap:4px}.tabs button{flex:1;justify-content:center;text-align:center;min-width:0;padding:0 2px}
 .book{display:grid;gap:10px;margin:0;padding:0;list-style:none}.book li{border-bottom:2px dashed #c9a66b;padding-bottom:8px;min-width:0;overflow-wrap:anywhere}.book .qp{max-height:30dvh}.book small b{color:var(--red)}.book summary{min-height:36px;display:flex;align-items:center;color:var(--red);font-weight:700}
 .faceset{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}.faceset button{flex-direction:column;gap:2px;text-align:center;justify-content:flex-start;padding:0;min-width:0}.faceset img{width:84px;height:84px;object-fit:contain}.faceset .dark{filter:brightness(0);opacity:.55}.faceset small{font-size:12px}
 .hero{display:grid;grid-template-columns:minmax(110px,190px) 1fr;gap:14px;align-items:center}.hero img{width:100%;max-height:220px;object-fit:contain}.hero .nick{color:var(--red);font-weight:700}.real{background:#fffaf0;border:2px solid #c9a66b;border-radius:10px;padding:8px 12px}
 .wide{overflow-x:auto}.wide table{width:100%;border-collapse:collapse}.wide th,.wide td{padding:6px 5px;text-align:center;white-space:nowrap;border-bottom:1px solid #c9a66b}.wide th:first-child,.wide td:first-child{text-align:left}.wide td small{display:block}.pickc select{min-height:44px;border:3px solid var(--ink);border-radius:8px;padding:0 10px;background:#fff}
-@media(max-width:760px){.stage .stars .ic,.stage button .stars .ic:first-child{width:18px;height:18px}.books{gap:6px}.books button{gap:4px;padding:2px 0;justify-content:center}.books small{font-size:12px}.faceset{grid-template-columns:repeat(3,minmax(0,1fr))}.faceset img{width:70px;height:70px}.tabs button{font-size:14px}.hero{grid-template-columns:110px 1fr}}
+@media(max-width:760px){.stage .stars .ic,.stage button .stars .ic:first-child{width:18px;height:18px}.faceset{grid-template-columns:repeat(3,minmax(0,1fr))}.faceset img{width:70px;height:70px}.tabs button{font-size:14px}.hero{grid-template-columns:110px 1fr}}
 .sum{display:inline-flex;align-items:center;margin-left:6px;white-space:nowrap}.sum .ic{width:22px;height:22px}.tabs small{text-align:center;white-space:nowrap}
 #sheet>*{min-width:0}@media(max-width:760px){.tabs{gap:1px}.tabs button{border-width:8px;padding:0;font-size:13px;white-space:nowrap}.tabs small{font-size:11px}.tabs .ic{width:22px;height:22px}}
 /* ---- 錦囊卡 ---- */
-.purse{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700}.purse span{display:inline-flex;align-items:center;gap:4px}.purse .ic{width:34px;height:34px}.purse b{font-size:22px;color:var(--red)}.books .hot{color:var(--red);font-weight:700}
+.purse{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700}.purse span{display:inline-flex;align-items:center;gap:4px}.purse .ic{width:34px;height:34px}.purse b{font-size:22px;color:var(--red)}
 .deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.deck button{flex-direction:column;gap:0;padding:2px 0;text-align:center;font-size:14px;line-height:1.25;min-width:0}.deck img{width:100%;max-width:92px;aspect-ratio:1;object-fit:contain}.deck span{font-weight:700}.deck .none{filter:saturate(.55)}
 .r0{--rc:#6b5a43}.r1{--rc:#1f6fb5}.r2{--rc:#c0392b}.deck small,.drawn small,.hand .r1 strong,.hand .r2 strong{color:var(--rc);font-weight:700}
 .drawn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;text-align:center}.drawn>div{display:grid;justify-items:center;align-content:start;gap:2px;font-size:14px;line-height:1.3}.drawn.solo{grid-template-columns:1fr}.drawn.solo>div{font-size:18px}.flip{position:relative;width:100%;max-width:110px;aspect-ratio:1}.solo .flip{max-width:200px}.flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:show .35s calc(.35s + var(--i)*.09s) both}.flip .bk{animation:hide .35s calc(var(--i)*.09s) both}.r2 .flip{background:radial-gradient(#ffe27a,transparent 68%)}.nick{color:var(--red)}.drawn strong,.drawn small,.drawn p{animation:tell .3s calc(.6s + var(--i)*.09s) both}
@@ -103,7 +103,6 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 .prize{display:flex;align-items:center;gap:6px}.prize .ic{width:40px;height:40px}#cmd .spell{grid-template-columns:74px 1fr;align-items:center;gap:8px}#cmd .spell img{width:74px;height:74px;object-fit:contain}
 @media(max-width:760px){.hand{grid-template-columns:1fr}.hand img{width:52px;height:52px}.drawn{grid-template-columns:repeat(3,minmax(0,1fr))}.drawn.solo{grid-template-columns:1fr}.deck{gap:3px}.deck button{font-size:12px;border-width:7px}.deck small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.flip img,.flip .bk,.drawn strong,.drawn small,.drawn p{animation:none}.flip .bk{display:none}}
-.books:has(:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
 /* ---- 登入畫面：整張主圖，只放標題與兩顆按鈕 ---- */
 #menu.cover{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#8adcd6 url(assets/title.webp) 60% 100%/cover;overflow:hidden}
 .cover h1 img{width:min(460px,40vw,62vh)!important}.cover .lead{text-shadow:0 2px 0 #15606a,0 0 8px #15606a}
@@ -114,12 +113,10 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 #menu .in{width:min(860px,100%);margin:0 auto}#menu .in h1 img{width:min(300px,60vw,30vh)}
 .mast{display:flex;align-items:center;gap:10px}.mast .lead{margin-right:auto}#menu .in .mast h1 img{width:min(240px,42vw,26vh)}
 @media(max-height:480px){.cover .lead{display:none}}
-#menu .in{grid-template-columns:minmax(0,1fr)}.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.tools button{justify-content:center;white-space:nowrap}
-@media(max-width:760px){.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.books button>.ic,.tools button>.ic{width:30px;height:30px}.books button,.tools button{font-size:14px;gap:2px;padding:0}.books small{font-size:11px}.tools{gap:4px}}
+#menu .in{grid-template-columns:minmax(0,1fr)}
 #menu:not(.cover){background:radial-gradient(60% 45% at 88% 8%,rgba(255,226,122,.5),transparent),radial-gradient(70% 45% at 8% 62%,rgba(140,220,214,.55),transparent),linear-gradient(168deg,#0f5a68 0,#2a9397 36%,#7cc4b4 58%,#f3a7b0 80%,#ffc873 100%)}
-@media(max-width:760px){.tools button{flex-direction:column;line-height:1.2;padding:2px 0}}
 /* ---- 行軍地圖 ---- */
-#menu .march{width:min(1060px,100%,max(560px,calc((100dvh - 250px)*1.5)))}
+#menu .march{width:min(1060px,100%,max(560px,calc((100dvh - 320px)*1.5)))}
 .map{position:relative;border:12px solid transparent;border-image:url(assets/ui/f-gold.webp) 44 52/12px 14px;margin:2px 0}.map .land{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;background:#9cc46a}
 #menu .map button{border:0;border-image:none;background:none;padding:0;min-height:0;display:block;box-shadow:none}
 .stop,.party,.egg{position:absolute!important;left:var(--x);top:var(--y);translate:-50% -50%}
@@ -131,9 +128,22 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 .talkie{position:absolute;bottom:98%;left:50%;translate:-50% 0;background:#fff;border:2.5px solid var(--ink);border-radius:12px;padding:3px 10px;font-weight:700;font-size:16px;white-space:nowrap;z-index:4}
 .egg{width:6%;z-index:1}.egg img{width:100%;display:block}#menu .map .egg.tree{width:7%}.egg i{position:absolute;left:50%;bottom:90%;translate:-50% 0;font:700 20px var(--body);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke;white-space:nowrap}.egg .drop{position:absolute;left:10%;top:70%;width:80%;animation:fallen .5s ease-in}
 .hop{animation:hop .45s}@keyframes hop{40%{transform:translateY(-22%) rotate(-6deg)}}@keyframes trot{to{transform:translateY(-9%) rotate(5deg)}}@keyframes wave{to{transform:rotate(7deg)}}@keyframes drift{to{transform:translateX(7%)}}@keyframes fallen{from{transform:translateY(-120%) rotate(-90deg)}}
-@media(min-width:761px){.march{grid-template-columns:3fr 4fr!important}.march>*{grid-column:1/-1}.march>.books{grid-column:1}.march>.tools{grid-column:2}.march:has(.books>:nth-child(4)) .books,.march:has(.books>:nth-child(4)) .tools{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}.march .books button,.march .tools button{justify-content:center;padding:0;gap:4px;font-size:15px}.march .books .ic,.march .tools .ic{width:34px;height:34px}}
 @media(max-width:760px){.map .land{aspect-ratio:2/3}.stop,.party,.egg{left:var(--tx);top:var(--ty)}#menu .map .stop{width:30%}.party{width:30%;margin-top:-12%}.egg{width:12%}#menu .map .egg.tree{width:13%}.sign b{font-size:16px}.talkie{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.map *{animation:none!important;transition:none!important}}
 #menu .map .egg.tree{width:10%;aspect-ratio:1.4}@media(max-width:760px){#menu .map .egg.tree{width:14%}}
 .party{width:19%;margin-top:-5.5%}.mist{width:118%;left:-9%;bottom:44%}.mist.b{width:80%;left:22%;bottom:74%}
 @media(max-width:760px){.party{width:36%;margin-top:-10%}.mist{width:88%;left:6%;bottom:50%}.mist.b{display:none}.sign small{font-size:11px}}
+/* ---- 角色攤位：頭像從木牌後面探出來 ---- */
+.stalls{display:flex;gap:6px;margin-top:2px}
+#menu .stall{position:relative;flex:1 1 0;min-width:0;display:grid;justify-items:center;border:0;border-image:none;background:none;box-shadow:none;padding:0;min-height:0}
+.keeper{height:92px;width:auto;max-width:100%;object-fit:contain;object-position:50% 100%;margin-bottom:-14px;transform-origin:50% 100%;pointer-events:none;filter:drop-shadow(0 2px 2px #0004)}
+.plank{position:relative;width:100%;background:linear-gradient(#e9b469,#c98a41);border:2.5px solid #4a2c17;border-radius:8px;box-shadow:0 3px 0 #4a2c17,inset 0 2px 0 #ffdf9f;font:700 19px/1.5 var(--brush);color:#3a1f0d;white-space:nowrap;text-align:center}
+.stall:hover .keeper{transform:translateY(-5px)}.stall:hover .plank{filter:brightness(1.07)}
+.tag{position:absolute;z-index:1;right:0;bottom:29px;rotate:6deg;background:#fff4d6;border:2px solid #4a2c17;border-radius:6px;padding:0 6px;font-size:13px;font-weight:700;line-height:1.5;white-space:nowrap;color:var(--ink)}.tag.hot{background:#d8321f;color:#fff}
+.chat{position:absolute;z-index:5;bottom:calc(100% - 6px);left:50%;translate:-50% 0;background:#fff;border:2.5px solid var(--ink);border-radius:12px;padding:3px 10px;font-weight:700;font-size:16px;white-space:nowrap;color:var(--ink)}.chat.l{left:0;translate:0 0}.chat.r{left:auto;right:0;translate:0 0}
+.stall.hop{animation:none}.stall.hop .keeper{animation:hop .45s}.stall.peep .keeper{animation:peep 1.1s ease-in-out}@keyframes peep{30%,70%{transform:translateY(-7px) rotate(-5deg)}50%{transform:translateY(-7px) rotate(5deg)}}
+#sheet h2.host{display:flex;align-items:flex-end;gap:10px}.host img{height:84px;width:auto;margin:-6px 0 0}.host span{display:grid}.host small{font:400 16px/1.4 var(--body);color:var(--mute)}
+@media(max-width:760px){.stalls{flex-wrap:wrap;justify-content:center;gap:6px 6px}#menu .stall{flex:0 0 calc(25% - 5px)}.keeper{height:74px}.plank{font-size:17px}.tag{font-size:12px;padding:0 4px}.chat{font-size:14px}.host img{height:70px}
+.stall:nth-child(4n+1) .chat{left:0;right:auto;translate:0 0}.stall:nth-child(4n) .chat{left:auto;right:0;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.stall *{animation:none!important}}
+.march>.pair:not(.vols){order:9}

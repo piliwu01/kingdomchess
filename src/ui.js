@@ -50,14 +50,13 @@
       <div class="pair vols">${VOLS.map((n, i) => `<button data-vol="${i + 1}" aria-pressed="${vol === i + 1}"><span>第${'一二三四五'[i]}卷<small>${n}</small></span></button>`).join('')}</div>
       ${KC.map.html(vol, spots, { ic, lock: ic('lock') })}
       ${done.includes('changshe') || opt.all ? `<div class="pair"><button data-o="all" data-v="0" aria-pressed="${!opt.all}">${ic('how')}<span>慢慢學<small>逐關開放</small></span></button><button data-o="all" data-v="1" aria-pressed="${!!opt.all}">${ic('throw')}<span>全部玩法<small>每一關都能用</small></span></button></div>` : ''}
-      <div class="row books"><button id="wb">${ic('wrong')}<span>錯題本${due ? `<small>${due} 題待複習</small>` : ''}</span></button><button id="al">${ic('album')}<span>圖鑑<small>${faces.filter((o) => o.got).length}／${faces.length} 位</small></span></button><button id="cd">${ic('pouch')}<span>錦囊卡${deck.left() && !C.full(deck.get()) ? `<small class="hot">可抽 ${deck.left()} 次</small>` : `<small>${C.owned(deck.get()).size}／${C.IDS.length} 種</small>`}</span></button>${A.who && A.who.role === 'teacher' ? `<button id="kl">${ic('class')}<span>全班</span></button>` : ''}</div>
-      <div class="row tools"><button id="how">${ic('how')}<span>怎麼玩</span></button><button id="bank">${ic('bank')}<span>題庫</span></button><button id="snd">${ic('noise')}<span>聲音</span></button><button id="fr">${ic('home')}<span>封面</span></button></div></div>`; $('#fr').onclick = cover; KC.map.start(vol, spots, { store, Snd }); acct(); $('#snd').onclick = sound; $('#wb').onclick = () => pages.wrong(); $('#al').onclick = () => pages.album(vol); $('#cd').onclick = () => pages.cards(); if ($('#kl')) $('#kl').onclick = () => pages.klass();
+      ${KC.stalls.html({ wb: due ? [`${due} 題`, true] : null, al: [`${faces.filter((o) => o.got).length}／${faces.length}`], cd: deck.left() && !C.full(deck.get()) ? [`抽 ${deck.left()} 次`, true] : [`${C.owned(deck.get()).size}／${C.IDS.length}`] }, A.who && A.who.role === 'teacher' ? [] : ['kl'])}</div>`; $('#fr').onclick = cover; KC.map.start(vol, spots, { store, Snd }); acct(); $('#snd').onclick = sound; $('#wb').onclick = () => pages.wrong(); $('#al').onclick = () => pages.album(vol); $('#cd').onclick = () => pages.cards(); if ($('#kl')) $('#kl').onclick = () => pages.klass();
     document.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { opt[b.dataset.o] = b.dataset.v === '1'; store.set(OPT, opt); menu(); }; });
     document.querySelectorAll('[data-vol]').forEach((b) => { b.onclick = () => { vol = +b.dataset.vol; menu(); }; });
     document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => begin({ S: fresh(b.dataset.s), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, true); });
     const soon = save ? save.S.stage : (STAGES.find((s) => !s.soon && !done.includes(s.id)) || {}).id, token = run; if (soon) setTimeout(() => { if (token === run) F.preload(soon); }, 1500); // 在選單時先抓下一關
     if (save) $('#resume').onclick = () => { if (save.two) { delete save.two; save.S.moved = save.S.acted = false; } save.quiz = true; begin(save, false); }; // 以前的存檔：兩人局改由電腦接手敵方，直接出手改成答題
-    $('#how').onclick = how; $('#bank').onclick = bank;
+    $('#how').onclick = how; $('#bank').onclick = bank; KC.stalls.start(Snd);
   }
   // ---------- 聲音 ----------
   function sound() {
@@ -128,7 +127,7 @@
   // 答題畫面占滿螢幕：字先放到最大，放不下再一級一級縮小，最小 20px
   function fit() { const b = $('#sheet'), z = $('#sheet .qz'); if (!z) return; for (let n = Math.max(24, Math.min(56, Math.round(Math.min(innerWidth, innerHeight) * 0.045 + 9))); n >= 20; n--) { z.style.fontSize = n + 'px'; if (b.scrollHeight <= b.clientHeight) break; } }
   addEventListener('resize', fit);
-  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
+  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; if (!G) KC.stalls.greet($('#sheet')); $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
   function closeModal() { $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
   function ask(html) { const token = run; return new Promise((ok) => { modal(html).querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { if (token !== run) return; closeModal(); ok(b.dataset.v); }; }); }); }
   document.addEventListener('keydown', (e) => {
