@@ -55,3 +55,92 @@ test('全班狀況：180 天沒玩的學生會自動刪除', async () => {
   try { const now = real(); Date.now = () => now + 100 * day; await box.report({ key: 'new', name: '新', cls: '甲班', done: 1, stars: 0, wrong: [] }); Date.now = () => now + 181 * day; await box.alarm(); assert.deepEqual([...(await box.db.list({ prefix: 's:' })).keys()], ['s:new']); } finally { Date.now = real; }
 });
 test('進度：錦囊卡兩台合併，抽得多的留下，亂寫的不收', async () => { const s = school(), a = await login(s, 'test-a'), put = async (cards) => (await a.c('progress', { key: a.u.key, put: { cards } })).cards; await put({ log: ['fan'], grads: ['a1'] }); assert.deepEqual(await put({ log: ['bun', 'peel'], grads: ['b2'] }), { log: ['bun', 'peel'], grads: ['a1', 'b2'] }); assert.deepEqual(await put({ log: ['fan'], grads: [] }), { log: ['bun', 'peel'], grads: ['a1', 'b2'] }); assert.equal((await a.c('progress', { key: a.u.key, put: { cards: { log: ['<b>'], grads: [] } } })).status, 400); });
+
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+// 用可控制的時鐘驗證前端的同步排程，連線和儲存都留在測試內。
+function syncClient(respond) {
+  const mem = new Map([['sgxz-who', JSON.stringify({ key: 'demo', role: 'student' })]]);
+  const timers = new Map(), posts = [];
+  let serial = 0;
+  const ctx = {
+    KC: { cards: KC.cards, extras: KC.extras }, AbortSignal, Blob,
+    setTimeout(fn, ms) { timers.set(++serial, { fn, ms }); return serial; },
+    clearTimeout(id) { timers.delete(id); },
+    localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    fetch: async (url, req) => {
+      const { put } = JSON.parse(req.body);
+      posts.push(put);
+      return respond(put, posts.length);
+    },
+  };
+  vm.runInNewContext(readFileSync(new URL('../src/account.js', import.meta.url), 'utf8'), ctx);
+  const A = ctx.KC.account;
+  const edit = (k, v) => {
+    const key = A.at('sgxz-' + k);
+    if (v === null) mem.delete(key); else mem.set(key, JSON.stringify(v));
+    A.changed('sgxz-' + k);
+  };
+  return { A, edit, posts, timers, mem };
+}
+
+test('同步：暫時失敗逐次延後重送，手動成功後取消計時', async () => {
+  const { A, edit, timers, posts } = syncClient((put, n) => {
+    if (n === 1) return new Response('忙碌中', { status: 503 });
+    if (n === 2) return Response.json({}, { status: 429 });
+    return Response.json(put);
+  });
+  edit('done', ['daxingshan']);
+  assert.equal(A.status(), 'pending');
+  for (const base of [2000, 4000]) {
+    await assert.rejects(A.flush());
+    assert.equal(A.status(), 'retry');
+    assert.equal(timers.size, 1);
+    const { ms } = [...timers.values()][0];
+    assert.ok(ms >= base && ms < base + 1000);
+  }
+  await A.flush();
+  assert.equal(A.status(), 'saved');
+  assert.equal(timers.size, 0);
+  assert.equal(posts.length, 3);
+  assert.deepEqual(posts[2], posts[0]);
+});
+
+test('同步：舊的中途進度仍在上傳，過關後接著傳最新結果', async () => {
+  let release;
+  const { A, edit, posts, mem } = syncClient((put, n) => n === 1
+    ? new Promise(resolve => { release = () => resolve(Response.json(put)); })
+    : Response.json(put));
+  edit('save', { turn: 3 });
+  const first = A.flush();
+  assert.equal(A.status(), 'sending');
+  edit('save', null); edit('done', ['daxingshan']); edit('stars', { daxingshan: 7 });
+  const finish = A.flush();
+  assert.equal(posts.length, 1);
+  release();
+  await Promise.all([first, finish]);
+  assert.deepEqual(posts[1], { save: null, done: ['daxingshan'], stars: { daxingshan: 7 } });
+  assert.equal(A.status(), 'saved');
+  assert.equal(mem.has(A.at('sgxz-save')), false);
+});
+
+test('同步：登入過期或帳號已換人不重送，未送出的資料仍留在原帳號', async () => {
+  for (const status of [401, 409]) {
+    const { A, edit, timers, posts, mem } = syncClient(() => Response.json({}, { status }));
+    edit('save', { turn: 9 });
+    await A.flush(); await A.flush();
+    assert.equal(A.status(), 'expired');
+    assert.equal(timers.size, 0);
+    assert.equal(posts.length, 1);
+    assert.ok(mem.has(A.at('sgxz-dirty')));
+  }
+});
+
+test('同步：格式錯誤保留未送進度，不反覆傳同一筆', async () => {
+  const { A, edit, timers } = syncClient(() => Response.json({}, { status: 400 }));
+  edit('save', {});
+  await assert.rejects(A.flush());
+  assert.equal(A.status(), 'failed');
+  assert.equal(timers.size, 0);
+});

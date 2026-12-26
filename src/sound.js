@@ -24,11 +24,20 @@
   const where = (n) => { const t = ctx.currentTime - n.t0 + n.from, r = KC.tracks[n.name]; return r.to && t > r.to ? r.from + ((t - r.from) % (r.to - r.from)) : t; };
   function hush(sec) { if (!now) return; const n = now; now = null; place[n.name] = where(n); n.src.onended = null; const g = n.gain.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + sec); n.src.stop(t + sec + 0.05); }
   const want = () => (sting ? sting.name : asking ? 'quiz' : bg);
+  let musicTimer = 0;
+  // 封面和對話若很快跳過，就不用下載整首。短曲、戰鬥和已快取曲目照常播放。
   const refresh = safe(() => {
+    clearTimeout(musicTimer);
+    const name = want();
+    if (ctx && set.on && set.music && ['title', 'talk'].includes(name) && !box.has('music/' + name)) {
+      musicTimer = setTimeout(playMusic, 350 + Math.random() * 550);
+    } else playMusic();
+  });
+  const playMusic = safe(() => {
     if (!ctx) return; const name = set.on && set.music > 0 ? want() : null; if (now && now.name === name) return; hush(sting ? 0.25 : 0.5); if (!name) return;
     for (const k of box.keys()) if (k.startsWith('music/') && ![name, bg, 'quiz'].includes(k.slice(6))) box.delete(k); // 解開的音樂很占記憶體，只留用得到的
     get('music/' + name).then(safe((buf) => {
-      if (want() !== name || !set.on || (now && now.name === name)) return; if (!buf) { if (sting && sting.name === name) over(); return; } hush(0.3);
+      if (want() !== name || !set.on || !set.music || (now && now.name === name)) return; if (!buf) { if (sting && sting.name === name) over(); return; } hush(0.3);
       const src = ctx.createBufferSource(), gain = ctx.createGain(), r = KC.tracks[name], from = r.once ? 0 : place[name] || 0; src.buffer = buf; if (!r.once) { src.loop = true; src.loopStart = r.from; src.loopEnd = r.to; }
       gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(GAIN[name] || 0.65, ctx.currentTime + (r.once ? 0.02 : 0.6)); src.connect(gain); gain.connect(busM); src.start(0, from); now = { name, src, gain, from, t0: ctx.currentTime }; if (r.once) src.onended = over;
     }));
@@ -41,7 +50,11 @@
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ctx = new C({ sampleRate: 32000 }); } catch { ctx = new C(); } // 取樣率低一點，平板省記憶體
       busM = ctx.createGain(); busF = ctx.createGain(); busM.gain.value = busF.gain.value = 0; const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -10; busM.connect(lid); busF.connect(lid); lid.connect(ctx.destination);
-      calm = matchMedia('(prefers-reduced-motion:reduce)').matches; level(); refresh(); names.forEach((n) => get('sfx/' + n));
+      calm = matchMedia('(prefers-reduced-motion:reduce)').matches; level(); refresh();
+      // 常用短音效分批暖機，其他按場景需要取用；靜音時不下載。
+      UI.forEach((n, i) => setTimeout(() => {
+        if (set.on && set.fx && !document.hidden) get('sfx/' + n);
+      }, 200 + i * 280 + Math.random() * 180));
     }
     if (ctx.state !== 'running' && !document.hidden) { const p = ctx.resume(); if (p) p.catch(() => {}); }
   });

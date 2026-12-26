@@ -1,7 +1,7 @@
 // 登入狀態與進度同步。沒登入時存檔用原本的鍵；登入後每個帳號各有一份，共用平板不會混在一起。
 (function () {
   const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong', 'cards'], WAIT = 12000, BIG = 800000;
-  const raw = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } } };
+  const raw = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { A.storageError = true; } } };
   const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong, cards: KC.cards.merge }; // 兩邊合起來、不會倒退的進度
   let who = raw.get(WHO), timer = 0, flying = null, edits = 0; // who：{ key, name, role }
   const A = (KC.account = { ready: false, online: false, mustChange: false, note: '', onchange() {} });
@@ -11,25 +11,75 @@
 
   async function api(op, body = {}, extra) {
     let res; try { res = await fetch('/api/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KingdomChess': '1' }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(15000), ...extra }); } catch { throw Object.assign(Error('連線中斷，請再試一次。'), { status: 0 }); }
-    if (!(res.headers.get('content-type') || '').includes('application/json')) throw Object.assign(Error('這裡沒有帳號服務，請用正式網站登入。'), { status: -1 });
+    if (!(res.headers.get('content-type') || '').includes('application/json')) throw Object.assign(Error('這裡沒有帳號服務，請用正式網站登入。'), { status: res.status >= 500 || [401, 408, 409, 429].includes(res.status) ? res.status : -1 });
     const o = await res.json(); if (!res.ok) throw Object.assign(Error(o.error || '暫時無法使用，請再試一次。'), { status: res.status }); return o;
   }
   // 本機存檔一有變動就記下來，隔一會兒送出；沒送成的留著，下次再送
-  A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (!timer) timer = setTimeout(() => { timer = 0; A.flush().catch(() => {}); }, WAIT); };
+  let retries = 0, retryAt = 0, sending = false;
+  A.onsync = () => {};
+  A.status = () => {
+    if (A.storageError) return 'storage';
+    if (!who) return 'guest';
+    if (A.expired) return 'expired';
+    if (sending) return 'sending';
+    if (!Object.keys(dirty()).length) return A.note === '還沒同步' ? 'unknown' : 'saved';
+    return retryAt ? 'retry' : A.note === '還沒同步' ? 'failed' : 'pending';
+  };
+  function cancelTimer() { clearTimeout(timer); timer = retryAt = 0; }
+  function schedule(ms, retry = false) {
+    cancelTimer();
+    if (retry) retryAt = Date.now() + ms;
+    timer = setTimeout(() => {
+      timer = retryAt = 0;
+      A.flush().catch(() => {});
+    }, ms);
+  }
+  // 只重試暫時性錯誤，讓不同裝置錯開重送，避免同一秒再塞車。
+  function failed(e) {
+    if (e.status === 401 || e.status === 409) {
+      cancelTimer(); A.expired = true; A.note = '請重新登入';
+    } else {
+      A.note = '還沒同步';
+      if (Object.keys(dirty()).length && (!e.status || [408, 429].includes(e.status) || e.status >= 500)) {
+        const base = Math.min(30000, 2000 * 2 ** Math.min(retries++, 4));
+        schedule(base + Math.floor(Math.random() * 1000), true);
+      }
+    }
+    A.onchange();
+  }
+  A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (!timer && !A.expired) schedule(WAIT); };
   function take(cloud) { // 雲端的進度放進本機；本機還沒送出的優先
     const d = dirty(); let news = false;
-    for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k]) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue; raw.set(at(k), v); news = true; }
+    for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k] || (k === 'bank' && mine && new Blob([JSON.stringify(mine)]).size > BIG)) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue; raw.set(at(k), v); news = true; }
     return news;
   }
   async function sync(extra) {
     const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
-    let cloud; try { cloud = await api('progress', { key: mine.key, put }, extra); } catch (e) { if (e.status === 401 || e.status === 409) { A.expired = true; A.note = '請重新登入'; A.onchange(); return false; } A.note = '還沒同步'; A.onchange(); throw e; }
+    sending = true; A.onsync();
+    let cloud;
+    try { cloud = await api('progress', { key: mine.key, put }, extra); }
+    catch (e) {
+      if (who !== mine) return false;
+      failed(e);
+      if (A.expired) return false;
+      throw e;
+    } finally { sending = false; }
+    retries = 0;
     if (who !== mine) return false; const now = dirty(); for (const k in d) if (now[k] === d[k]) delete now[k]; raw.set(at('dirty'), Object.keys(now).length ? now : null);
+    A.online = true;
     if (A.note === '還沒同步') A.note = ''; const news = take(cloud); A.onchange(news); return news;
   }
-  A.flush = async (extra) => { while (flying) await flying.catch(() => {}); if (!who || A.expired || !Object.keys(dirty()).length) return; flying = sync(extra); try { await flying; } finally { flying = null; } };
+  // 前一筆仍在傳送時先等它完成，再讀最新的 dirty，不讓舊回應抹掉過關進度。
+  A.flush = async (extra) => {
+    const mine = who;
+    while (flying) await flying.catch(() => {});
+    if (!who || who !== mine || A.expired || !Object.keys(dirty()).length) return;
+    cancelTimer();
+    flying = sync(extra);
+    try { await flying; } finally { flying = null; A.onsync(); }
+  };
   // 登入過期或換人：打到一半先不打斷，回到選單才重新整理
-  const leave = (A.leave = () => { who = null; raw.set(WHO, null); location.reload(); });
+  const leave = (A.leave = () => { cancelTimer(); who = null; raw.set(WHO, null); location.reload(); });
   async function enter(user) { // 換到這個帳號的進度，再重新載入畫面
     if (user.mustChange) { A.mustChange = true; return 'change'; }
     who = { key: user.key, name: user.name, role: user.role }; raw.set(WHO, who); if ((raw.get(WHO) || {}).key !== who.key) { who = null; throw Error('這個瀏覽器不能存檔，沒辦法登入。'); } // 不然會一直重新整理
@@ -38,7 +88,7 @@
   A.login = async (username, password) => enter(await api('login', { username, password }));
   A.password = async (currentPassword, password) => { await api('password', { currentPassword, password }); A.mustChange = false; return enter(await api('me')); };
   A.logout = async (force) => { // 回傳 false：還有進度沒送出
-    if (who && !force) { clearTimeout(timer); timer = 0; try { await A.flush(); } catch { return false; } if (!who) return true; }
+    if (who && !force) { cancelTimer(); try { await A.flush(); } catch { return false; } if (!who) return true; }
     await api('logout'); if (who && !Object.keys(dirty()).length) KEYS.forEach((k) => raw.set(at(k), null)); leave(); return true;
   };
   // 老師發布的全校題庫：整台共用一份，登入後才拿來用。版本沒變就不重新下載
@@ -51,11 +101,11 @@
   };
   A.klass = { get: (cls, qs) => api('class', { action: 'get', cls, qs }), clear: () => api('class', { action: 'clear' }) }; // 老師看全班狀況
   A.boot = async () => {
-    let user; try { user = await api('me'); } catch (e) { A.ready = true; A.online = e.status !== -1; if (who) A.note = '還沒同步'; A.onchange(); return; }
+    let user; try { user = await api('me'); } catch (e) { A.ready = true; A.online = e.status !== -1; if (who) failed(e); else A.onchange(); return; }
     A.ready = A.online = true; A.mustChange = !!user.mustChange;
     if (!user.role || user.mustChange) { if (who) return leave(); A.onchange(); return; }
     if (!who || who.key !== user.key) return void enter(user).catch((e) => { A.note = e.message; A.onchange(); });
-    try { flying = sync(); await flying; } catch { /* 狀態已標示 */ } finally { flying = null; }
+    try { flying = sync(); await flying; } catch { /* 狀態已標示 */ } finally { flying = null; A.onsync(); }
     A.school.refresh(true).catch(() => { /* 先用上次的題庫 */ });
   };
   if (typeof document === 'undefined') return;

@@ -27,6 +27,16 @@
       let tries = 0; const go = () => { const im = new Image(); if (low) im.fetchPriority = 'low'; im.onload = () => ok(true); im.onerror = () => { if (++tries < 3) return setTimeout(go, 500 * tries); img[n] = new Image(); delete coming[n]; ok(false); }; im.src = `assets/${n}.webp`; img[n] = im; }; go();
     }));
   }
+  // 背景預抓分批低優先，換關時停止舊佇列。開場必備圖仍可直接插隊。
+  let generation = 0;
+  async function background(names, ticket, size, pause) {
+    const queue = names.filter((k) => !coming[k]);
+    for (let i = 0; i < queue.length; i += size) {
+      await new Promise((resolve) => setTimeout(resolve, pause + Math.random() * pause));
+      if (generation !== ticket) return;
+      await load(queue.slice(i, i + size), { low: true });
+    }
+  }
   function load(names, { step, low } = {}) { let n = 0; return Promise.all(names.map((k) => fetchOne(k, low).then(() => { if (step) step(++n / names.length); }))); }
   const COMMON = () => [... new Set([...Array(6).keys()].flatMap((i) => ['ground' + i, 'fx' + i, 'fxt' + i]).concat(['ground6'], [...Array(48).keys()].map((i) => 'props' + i), ['worn0', 'worn1', 'worn2', 'hayhead0', 'smash0', 'tag0', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'bento0', 'ui/mad', 'ui/laugh', 'ui/oops', 'ui/combo', 'ui/stack', 'ui/topple', 'ui/charm', 'ui/jealous', 'ui/lost', 'ui/defect', 'ui/flood', 'ui/shoot', 'ui/cower', 'ui/doubt', 'ui/pass', 'ui/explain', 'ui/drum', 'ui/guise', 'ui/torch', 'ui/beg', 'ui/leap', 'ui/noise', 'ui/feint', 'ui/nap', 'ui/thunder', 'ui/alert', 'ui/sleep', 'ui/wet', 'ui/panic', 'ui/leader', 'ui/boss', ...'guide pit untie dare qin sweep twist gift fuse oil heart suspect tea'.split(' ').map((n) => 'ui/' + n), ...'roar hoarse face arrows turn pray plead chuckle grace court shed shave wind sk-maid decoy light grip toast wail cry flag dam cover splash raft coffin away bond'.split(' ').map((n) => 'ui/' + n)]))];
   const poses = (k) => [0, 1, 2, 3, 4, 5].map((i) => k + i).concat(CLASSES[k] && CLASSES[k].lift ? [0, 1, 2, 3].map((i) => 'lift-' + k + i) : []);
@@ -39,7 +49,7 @@
   // 先把下一關抓好，等學生按下去就不用等
   async function preload(id) {
     const st = KC.data.STAGES.find((s) => s.id === id); if (!st || st.soon || (navigator.connection && navigator.connection.saveData)) return;
-    const S1 = KC.engine.create(id, 1, true, KC.data.rulesOf(id)), c = cast(st, S1.tiles, S1.units); await load(c.first, { low: true }); await load(c.rest, { low: true });
+    const S1 = KC.engine.create(id, 1, true, KC.data.rulesOf(id)), c = cast(st, S1.tiles, S1.units); await background(c.first, generation, 3, 160);
   }
 
   // 視角旋轉：地圖座標 → 螢幕格座標
@@ -128,7 +138,7 @@
     const dir = (u.face + rot) % 4, back = dir === 2 || dir === 3, flip = dir === 0 || dir === 3;
     const K = u.skin || u.k, base = (KC.feet[K] || [[0.5, 0.95, 0.8]])[0], hold = u.pose === 3 || u.pose === 4 || (u.pose === 0 && u.carry); // 3 舉著、4 扔出去
     let grow = 1, im = img[K + ((back ? 3 : 0) + (hold ? 0 : u.pose))], f = (KC.feet[K] || [])[(back ? 3 : 0) + (hold ? 0 : u.pose)] || [0.5, 0.95, 0.8];
-    if (im && !im.naturalWidth) { const i = back ? 3 : 0; im = img[K + i]; f = (KC.feet[K] || [])[i] || f; } // 這個姿勢還在下載，先用站姿
+    if (!im?.naturalWidth) { const i = back ? 3 : 0; im = img[K + i]; f = (KC.feet[K] || [])[i] || f; } // 這個姿勢還在下載，先用站姿
     if (hold) { const i = (back ? 2 : 0) + (u.pose === 4 ? 1 : 0), l = img['lift-' + u.k + i]; if (l && l.naturalWidth) { im = l; f = KC.feet['lift-' + u.k][i]; grow = 1.24 * (GROW[u.k] || 1); } }
     if (!floor && S.raft && !u.side && tiles[Math.round(u.y)][Math.round(u.x)].k === 'w') sprite(img['ui/raft'], cx, cy + 50, 142);
     if (!floor) { ctx.fillStyle = 'rgba(20,14,10,.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + 3, 25, 11, 0, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = u.side ? '#d2402a' : '#2d6f9e'; ctx.stroke(); }
@@ -546,7 +556,12 @@
     S = state; routed = [0, 1].map((s) => KC.engine.broken(S, s)); loose = null; rot = 0; zoom = 1; auto = true; panX = panY = toX = toY = 0; marks = {}; fx.length = 0; hover = null; night = dark; wet = !!S.doused; active = S.active; tiles = JSON.parse(JSON.stringify(S.tiles)); weird();
     V = S.units.map(view);
     const c = cast(stg(), tiles, V); if (S.card) c.first.push(...cardArt(S.card)); const keep = new Set([...c.first, ...c.rest]); for (const n in img) if (!keep.has(n)) { delete img[n]; delete coming[n]; } // 上一關的圖放掉，平板才不會越玩越卡
-    await load(c.first, { step }); load(c.rest); resize();
+    const ticket = ++generation;
+    await load(c.first, { step });
+    if (generation !== ticket) return;
+    resize();
+    // 先補齊當關人物的動作，再輪到其他關卡也會用的狀態圖示。
+    background(c.rest, ticket, 5, 110);
   }
   // 動畫中途出錯時，把畫面直接對齊規則狀態，讓戰鬥能接著打
   function weird() { omen = S.odd ? toSet(S.odd.tiles) : null; itchy = S.odd && S.odd.u !== undefined ? S.odd.u : null; ice = !!S.ice; flock = null; }
@@ -592,5 +607,5 @@
     zoom = z; auto = false; [toX, toY] = zoom <= 1 ? [0, 0] : bound(ox - (ox - toX) * r, oy - (oy - toY) * r); panX = toX; panY = toY;
   }
   const toSet = (l) => (l ? new Set(l.map((p) => p.x + ',' + p.y)) : null);
-  KC.field = { setCovered(value) { covered = value; }, init, setup, preload, deal: (k) => load(cardArt(k)), sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
+  KC.field = { setCovered(value) { covered = value; }, init, setup, preload, deal: (k) => load(cardArt(k)), sync, play, say, resize, setMarks(m) { marks = { move: toSet(m.move), range: toSet(m.range), area: toSet(m.area) }; }, rotate(d) { rot = (rot + d + 4) % 4; if (active !== null && V[active]) focus(V[active]); panX = toX; panY = toY; }, close: () => zoom > 1, zoom: setZoom, screenDir: (face) => (face + rot) % 4, stop() { generation++; S = null; }, screenOf(x, y) { const c = camera(), p = pos(x, y), r = cv.getBoundingClientRect(), d = cv.width / r.width; return { x: (p.x * c.s + c.x) / d, y: (p.y * c.s + c.y) / d }; } };
 })();

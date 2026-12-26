@@ -1,7 +1,7 @@
 (function () {
   const KC = globalThis.KC, { ODD, PASSIVE, VOLS, LESSONS, rulesOf, BOX, TAUNT, CLASSES, TERRAIN, STAGES, LIFT, TOSS, face, nameOf } = KC.data, E = KC.engine, F = KC.field, AI = KC.ai, Snd = KC.sound;
   const $ = (s) => document.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const A = KC.account, store = { get(k) { try { return JSON.parse(localStorage.getItem(A.at(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(A.at(k), JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } A.changed(k); }, del(k) { try { localStorage.removeItem(A.at(k)); } catch { /* 同上 */ } A.changed(k); } };
+  const A = KC.account, store = { get(k) { try { return JSON.parse(localStorage.getItem(A.at(k))); } catch { return null; } }, set(k, v) { try { localStorage.setItem(A.at(k), JSON.stringify(v)); } catch { A.storageError = true; return; } A.changed(k); }, del(k) { try { localStorage.removeItem(A.at(k)); } catch { A.storageError = true; return; } A.changed(k); } };
   const ic = (n, c = '') => `<img class="ic ${c}" src="assets/ui/${n}.webp" alt="">`;
   const SAVE = 'sgxz-save', DONE = 'sgxz-done', OPT = 'sgxz-opt', BANK = 'sgxz-bank', LEARNED = 'sgxz-learned', STARS = 'sgxz-stars', WRONG = 'sgxz-wrong', CARDS = 'sgxz-cards', X = KC.extras, C = KC.cards;
   let opt = { all: !!(store.get(OPT) || {}).all }, G = null, run = 0, busy = false, mode = null, target = null, shown = null, grab = null, vol = 0;
@@ -91,8 +91,31 @@
     const el = $('#acct'); if (!el) return; const w = A.who; if (!w && !A.online) { el.innerHTML = ''; return; }
     el.innerHTML = w ? `<button id="ac">${ic('leader')}<span>${esc(w.name)}<small>${esc(A.note || (A.ready ? '進度已連線' : '連線中⋯⋯'))}</small></span></button>` : `<button id="ac">${ic('leader')}<span>登入<small>${esc(A.note || '進度不會丟')}</small></span></button>`; $('#ac').onclick = w ? who : () => login(A.mustChange);
   }
+  const syncPanel = '<div class="sync-panel"><span role="status"></span><button type="button" hidden>立即同步</button></div>';
+  function showSync() {
+    const panel = $('#sheet .sync-panel');
+    if (!panel) return;
+    const state = A.status(), button = panel.querySelector('button');
+    const text = {
+      guest: '訪客進度只存在這台裝置',
+      storage: '裝置儲存失敗，請保留這個分頁並檢查可用空間。',
+      expired: '登入已過期，請回選單重新登入同步。',
+      sending: '正在儲存到雲端⋯⋯',
+      pending: '已存到這台，等待同步',
+      unknown: '連線異常，尚未確認雲端進度。',
+      retry: '尚未同步，會自動重試。請先別換裝置。',
+      failed: '尚未同步，請重試或請老師協助。',
+      saved: '進度已儲存到雲端',
+    };
+    panel.dataset.state = state;
+    panel.querySelector('span').textContent = text[state];
+    button.hidden = !['retry', 'failed', 'pending', 'sending'].includes(state);
+    button.disabled = state === 'sending';
+    button.onclick = () => A.flush().catch(() => {});
+  }
+  A.onsync = showSync;
   function who() {
-    const s = modal(`<h2>${esc(A.who.name)}，你好</h2><p id="lm" role="status">${esc(A.note || '你的進度會跟著帳號走。')}</p>${A.who.role === 'student' ? '<p><small>老師看得到你打贏幾關、拿到幾顆星，還有答錯的題目，才知道上課要多講哪裡。</small></p>' : ''}<div class="row"><button class="go" id="lx">${ic('resume')}<span>繼續玩</span></button><button id="lo">${ic('home')}<span>登出</span></button></div>`), m = s.querySelector('#lm'); let force = false;
+    const s = modal(`<h2>${esc(A.who.name)}，你好</h2><p id="lm" role="status">${esc(A.note === '題庫太大，只存在這台' ? A.note : '')}</p>${syncPanel}${A.who.role === 'student' ? '<p><small>老師看得到你打贏幾關、拿到幾顆星，還有答錯的題目，才知道上課要多講哪裡。</small></p>' : ''}<div class="row"><button class="go" id="lx">${ic('resume')}<span>繼續玩</span></button><button id="lo">${ic('home')}<span>登出</span></button></div>`), m = s.querySelector('#lm'); let force = false;
     s.querySelector('#lx').onclick = closeModal; s.querySelector('#lo').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; m.textContent = '登出中⋯⋯'; try { if (!(await A.logout(force))) { force = true; m.textContent = '有些進度還沒送出去。現在登出會先留在這台，下次在這台登入才會補上。再按一次就登出。'; } } catch (err) { m.textContent = `還沒登出：${err.message}`; } b.disabled = false; };
   }
   function login(change) {
@@ -157,7 +180,7 @@
   // 答題畫面占滿螢幕：字先放到最大，放不下再一級一級縮小，最小 20px
   function fit() { const b = $('#sheet'), z = $('#sheet .qz'); if (!z) return; for (let n = Math.max(24, Math.min(56, Math.round(Math.min(innerWidth, innerHeight) * 0.045 + 9))); n >= 20; n--) { z.style.fontSize = n + 'px'; if (b.scrollHeight <= b.clientHeight) break; } }
   addEventListener('resize', fit);
-  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); F.setCovered(full); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; if (!G) KC.stalls.greet($('#sheet')); $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
+  function modal(html) { if ($('#modal').hidden) back = document.activeElement; const full = html.startsWith('<div class="qz'); F.setCovered(full); $('#modal').classList.toggle('full', full); $('#sheet').innerHTML = html; showSync(); if (!G) KC.stalls.greet($('#sheet')); $('#modal').hidden = false; $('#sheet').scrollTop = 0; if (full) { fit(); const p = $('#sheet .qp'); if (p) p.addEventListener('load', fit); } ($('#sheet .go') || $('#sheet')).focus({ preventScroll: true }); return $('#sheet'); }
   function closeModal() { F.setCovered(false); $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
   function ask(html) { const token = run; return new Promise((ok) => { modal(html).querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { if (token !== run) return; closeModal(); ok(b.dataset.v); }; }); }); }
   document.addEventListener('keydown', (e) => {
@@ -230,7 +253,7 @@
     if (busy) return false; busy = true; const token = run; let ev; target = null;
     try { ev = E.act(G.S, a); } catch (err) { busy = false; tip(err.message); return false; }
     if (a.type === 'end') G.turns++;
-    F.setMarks({}); $('#cmd').innerHTML = ''; if (G.S.over) store.del(SAVE); else store.set(SAVE, G);
+    F.setMarks({}); $('#cmd').innerHTML = ''; if (G.S.over) saveResult(); else store.set(SAVE, G);
     try { await F.play(ev); } catch (err) { reportError(err); if (token === run) F.sync(); } // 動畫壞了也不能卡住整場
     if (token !== run) return false; busy = false; return true;
   }
@@ -244,13 +267,27 @@
   function announce() { // 不等待，不影響節奏
     const u = me(), el = $('#turn'); el.className = u.side ? 'foe' : ''; el.innerHTML = `<img src="${face(u.k)}" alt="">${human() ? `輪到${u.name}！` : E.isMad(u) ? `${u.name}抓狂了！` : u.name}`; void el.offsetWidth; el.classList.add('pop');
   }
+  // 在最後一擊確定勝負時一起寫入，讓同步和收尾動畫同時進行。
+  function saveResult() {
+    if (G.result) return;
+    const S = G.S, id = S.stage, had = starsOf(id), got = X.stars(S, G);
+    G.result = { had, got, before: deck.left() };
+    store.del(SAVE);
+    if (S.winner === 0) {
+      const d = store.get(DONE) || [];
+      if (!d.includes(id)) store.set(DONE, [...d, id]);
+      if ((had | got) !== had) store.set(STARS, X.mergeStars(store.get(STARS), { [id]: got }));
+    }
+    A.flush().catch(() => {}); // 失敗由帳號模組排程補傳
+  }
   async function finish() {
-    const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0, had = starsOf(st.id), got = X.stars(S, G), before = deck.left(); renderOrder(); await wait(500); if (token !== run) return; Snd.sting(won ? 'win' : 'lose', 'talk');
-    if (won) { const d = store.get(DONE) || []; if (!d.includes(st.id)) store.set(DONE, [...d, st.id]); if ((had | got) !== had) store.set(STARS, X.mergeStars(store.get(STARS), { [st.id]: got })); await talk(st.outro, null); if (token !== run) return; }
+    saveResult();
+    const token = run, S = G.S, st = stage(), late = S.limit && S.round > S.limit, i = STAGES.indexOf(st), won = S.winner === 0, { had, got, before } = G.result; renderOrder(); await wait(500); if (token !== run) return; Snd.sting(won ? 'win' : 'lose', 'talk');
+    if (won) { await talk(st.outro, null); if (token !== run) return; }
     const alive = S.units.filter((u) => u.side === 0 && u.hp > 0 && !E.isDummy(u)).length, total = S.units.filter((u) => u.side === 0 && !E.isDummy(u)).length, nxt = won && STAGES[i + 1] && !STAGES[i + 1].soon && STAGES[i + 1], lead = S.units.find((u) => u.leader), sad = !won && st.fail && (st.vol >= 3 || late || S.meter !== null || (['reach', 'leap'].includes(st.win) && lead.hp <= 0)) ? st.fail : null, seen = G.wrong;
     const bankById = new Map(seen.length ? pooled().map((q) => [KC.questions.key(q), q]) : []);
     if (nxt) F.preload(nxt.id); if (won && (!STAGES[i + 1] || STAGES[i + 1].vol !== st.vol)) Snd.sting('chapter', 'title');
-    const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p><p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${report(had, true)}${won && deck.left() > before && !C.full(deck.get()) ? `<p class="prize">${ic('ticket')}<strong>得到 ${deck.left() - before} 次抽卡！</strong></p>` : ''}${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
+    const v = await ask(`<p class="big">${won ? st.won || '大獲全勝！' : sad ? sad[0] : late ? '打起來了⋯⋯' : '飛走了⋯⋯'}</p>${syncPanel}<p>${st.name}，共 ${G.turns} 次行動，我方 ${alive}／${total} 人${st.win === 'evac' ? '平安' : '留在場上'}。</p>${report(had, true)}${won && deck.left() > before && !C.full(deck.get()) ? `<p class="prize">${ic('ticket')}<strong>得到 ${deck.left() - before} 次抽卡！</strong></p>` : ''}${won ? '' : `<p>${sad ? sad[1] : late ? '拖太久，兩邊忍不住打起來了。先清空路線，呂布一有空檔就射！' : st.win === 'reach' ? `${CLASSES[st.leader].name}被抓到了。先騙走靠近的敵人，再從空檔衝向城門。` : `全員被打飛了。主將${CLASSES[st.leader].name}一倒，全軍攻防減半，記得讓耐打的人擋在前面。`}</p>`}
       ${G.quiz && seen.length ? `<details class="missed"><summary>答錯的題目（${seen.length} 題，後來答對 ${seen.filter((w) => w.fixed).length} 題）</summary><ul>${seen.map((w) => `<li><span class="qw">${esc(w.q)}</span>${picture(bankById.get(w.id))}<br>答案：<strong>${esc(w.a)}</strong>。<span class="qw">${esc(w.why)}</span>${w.fixed ? '（後來答對了！）' : ''}</li>`).join('')}</ul></details>` : ''}${won && st.novel ? `<p class="novel"><strong>小說怎麼寫</strong>${st.novel}</p>` : ''}${won && STAGES[i + 1] && STAGES[i + 1].soon ? '<p>後面的關卡圖還在畫，畫好就開放。</p>' : won && (!nxt || nxt.vol !== st.vol) ? `<p><strong>第${'一二三四五'[st.vol - 1]}卷「${VOLS[st.vol - 1]}」完結！</strong></p>` : ''}<div class="row">${nxt ? `<button class="go" data-v="next">${ic('next')}<span>下一場：${nxt.name}</span></button>` : ''}<button ${nxt ? '' : 'class="go"'} data-v="again">${ic('retry')}<span>再打一次</span></button>${won && deck.left() && !C.full(deck.get()) ? `<button data-v="draw">${ic('pouch')}<span>去抽卡</span></button>` : ''}<button data-v="menu">${ic('home')}<span>回選單</span></button></div>`);
     if (v === 'draw') { vol = nxt ? nxt.vol : st.vol; menu(); return pages.cards(); } if (v === 'menu') { vol = nxt ? nxt.vol : st.vol; return menu(); } if (v === 'next') vol = nxt.vol; begin({ S: fresh(v === 'next' ? nxt.id : st.id), quiz: true, wrong: [], seen: [], asked: 0, right: 0, turns: 0 }, v === 'next');
   }
@@ -579,7 +616,7 @@
   function onHover(p) { if (!G || busy || G.S.over || !G.S.units) return; const v = p && E.unitAt(G.S, p.x, p.y); card(v ? v.id : shown === null ? me().id : shown); }
 
   $('#tl').onclick = () => { F.rotate(-1); if (G && !busy) render(); }; $('#tr').onclick = () => { F.rotate(1); if (G && !busy) render(); }; $('#zi').onclick = () => F.zoom(1.25); $('#zo').onclick = () => F.zoom(0.8);
-  $('#mn').onclick = async () => { if (!$('#modal').hidden || !G || G.S.over) return; const v = await ask(`<h2>先喘口氣</h2><p>進度已自動保存，下次可以接著打。</p><p><strong>軍師提醒　</strong>${briefing()}</p>${report(starsOf(G.S.stage))}<div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
+  $('#mn').onclick = async () => { if (!$('#modal').hidden || !G || G.S.over) return; const v = await ask(`<h2>先喘口氣</h2>${syncPanel}<p><strong>軍師提醒　</strong>${briefing()}</p>${report(starsOf(G.S.stage))}<div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
   F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, odd: firstOdd, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); if (skip.get()) { skip.set(false); menu(); } else cover(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();

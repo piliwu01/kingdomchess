@@ -183,3 +183,9 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
   #cmd .hitrow{padding:3px 4px}
   #field{top:0;height:100%;min-height:0}
 }
+
+#sheet .sync-panel{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:#164e48;background:#e0edd7;border-radius:8px;padding:7px 10px;font-weight:700;font-size:15px;line-height:1.4}
+#sheet .sync-panel[data-state=guest],#sheet .sync-panel[data-state=pending],#sheet .sync-panel[data-state=sending]{color:#564020;background:#f6e4bc}
+#sheet .sync-panel:is([data-state=unknown],[data-state=failed],[data-state=expired],[data-state=storage],[data-state=retry]){color:#8c241a;background:#ffe0bc}
+#sheet .sync-panel button{min-height:44px;justify-content:center;padding:0 8px;font-size:16px}
+#sheet .sync-panel button[hidden]{display:none}
