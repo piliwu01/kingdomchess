@@ -79,6 +79,10 @@
 
 內建 32 題已標難度（簡單 18、普通 11、困難 3），困難題太少。補充草稿 43 題在 [question-draft.xlsx](docs/2026-12-24-question-draft.xlsx)，格式同題庫範本，可直接匯入遊戲試玩。老師審過後，把留下的題目加進 `src/questions.js` 的 `RAW`（第七欄是難度 0–2）。審過之前不要加。
 
+### 5. 全班討伐（只有設計，尚未動工）
+
+老師 2026-12-26 問過可行性，之後說先這樣。三種做法、要存的資料與待決定事項在 [討伐設計草案](docs/2026-12-26-raid-draft.md)。老師選定做法前不要開工，同意前不要存任何新的學生資料。
+
 ## 登入與部署
 
 正式站：<https://kingdomchess.piliwu.workers.dev>（Cloudflare Workers）
