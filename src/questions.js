@@ -91,12 +91,14 @@
   const key = (q) => q.id || q.q;
   // 選題：答錯的隔三題再考一次，其餘不重複，全部考完才重來。G 記錄這一場的 asked、seen、again
   const GAP = 4;
-  function pick(G, pool, side = 0, rnd = Math.random) {
+  // due：錯題本裡還沒學會的題目代碼，每隔一題抽一題出來複習
+  function pick(G, pool, side = 0, rnd = Math.random, due = []) {
     G.asked = (G.asked || 0) + 1; G.again = (G.again || []).filter((r) => pool.some((q) => key(q) === r.q));
     const i = G.again.findIndex((r) => r.side === side && r.at <= G.asked); if (i >= 0) { const r = G.again.splice(i, 1)[0]; G.last = r.q; return { q: pool.find((q) => key(q) === r.q), again: true }; }
     const wait = (q) => G.again.some((r) => r.q === key(q)); let left = pool.filter((q) => !G.seen.includes(key(q)) && !wait(q));
     if (!left.length) { G.seen = []; left = pool.filter((q) => !wait(q) && key(q) !== G.last); } if (!left.length) left = pool;
-    const q = left[Math.floor(rnd() * left.length)]; G.seen.push(key(q)); G.last = key(q); return { q, again: false };
+    if (due.length && G.asked % 2 === 0) { const old = left.filter((q) => due.includes(key(q))); if (old.length) left = old; }
+    const q = left[Math.floor(rnd() * left.length)]; G.seen.push(key(q)); G.last = key(q); return { q, again: false, old: due.includes(key(q)) };
   }
   const miss = (G, q, side = 0) => { G.again = [...(G.again || []).filter((r) => r.q !== key(q)), { q: key(q), side, at: (G.asked || 0) + GAP }]; };
   KC.questions = { builtin, parse, table, pick, miss, levelOf, key, keep, bare, NAMES };

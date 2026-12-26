@@ -1,7 +1,8 @@
 // 登入狀態與進度同步。沒登入時存檔用原本的鍵；登入後每個帳號各有一份，共用平板不會混在一起。
 (function () {
-  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank'], UNION = ['done', 'learned'], WAIT = 12000, BIG = 800000;
+  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong'], WAIT = 12000, BIG = 800000;
   const raw = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* 無法存檔仍可玩 */ } } };
+  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong }; // 兩邊合起來、不會倒退的進度
   let who = raw.get(WHO), timer = 0, flying = null, edits = 0; // who：{ key, name, role }
   const A = (KC.account = { ready: false, online: false, mustChange: false, note: '', onchange() {} });
   Object.defineProperty(A, 'who', { get: () => who });
@@ -17,7 +18,7 @@
   A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (!timer) timer = setTimeout(() => { timer = 0; A.flush().catch(() => {}); }, WAIT); };
   function take(cloud) { // 雲端的進度放進本機；本機還沒送出的優先
     const d = dirty(); let news = false;
-    for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (UNION.includes(k)) v = [...new Set([...(mine || []), ...(v || [])])]; else if (d[k]) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (UNION.includes(k) ? [] : null))) continue; raw.set(at(k), v); news = true; }
+    for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k]) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue; raw.set(at(k), v); news = true; }
     return news;
   }
   async function sync(extra) {
@@ -48,6 +49,7 @@
     async publish(list, only) { const b = await api('bank', { action: 'publish', version: school.version, list, only }, { signal: AbortSignal.timeout(60000) }); keepSchool({ ...b, list, only }); },
     async recall() { keepSchool(await api('bank', { action: 'recall', version: school.version })); },
   };
+  A.klass = { get: (cls, qs) => api('class', { action: 'get', cls, qs }), clear: () => api('class', { action: 'clear' }) }; // 老師看全班狀況
   A.boot = async () => {
     let user; try { user = await api('me'); } catch (e) { A.ready = true; A.online = e.status !== -1; if (who) A.note = '還沒同步'; A.onchange(); return; }
     A.ready = A.online = true; A.mustChange = !!user.mustChange;

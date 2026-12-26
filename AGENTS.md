@@ -34,7 +34,7 @@ Claude 與 Codex 共用的固定規則。目前進度、待辦與踩坑看 [CLAU
 ## 驗證
 
 ```powershell
-node --test tests/engine.test.js tests/questions.test.js tests/account.test.mjs
+node --test tests/engine.test.js tests/questions.test.js tests/account.test.mjs tests/extras.test.js
 ```
 
 - 改到規則、數值或關卡：再跑平衡，例如 `node tests/balance.js 60 play 33 36`（局數、`play` 或 `quiz`、起訖關）。

@@ -35,3 +35,22 @@ test('全校題庫：只有老師能發布與收回，學生登入才讀得到�
   const r = await B(t, { action: 'recall', version: p.version }); assert.equal(r.status, 200); const e = await B(a, { action: 'get', version: p.version }); assert.equal(e.version, r.version); assert.equal(e.list, undefined); assert.deepEqual((await a.c('progress', { key: a.u.key })).done, []);
 });
 test('進度：看過的被動說明也存得進去', async () => { await import('../src/data.js'); const s = school(), a = await login(s, 'test-a'), learned = Object.keys(globalThis.KC.data.PASSIVE).map((k) => 'trait-' + k); assert.ok(learned.length); assert.deepEqual((await a.c('progress', { key: a.u.key, put: { learned } })).learned, learned); });
+test('錯題與星星：兩台裝置合起來，不會倒退，壞資料擋下', async () => {
+  const s = school(), a = await login(s, 'test-a'), a2 = await login(s, 'test-a'), P = (x, put) => x.c('progress', { key: x.u.key, put });
+  await P(a, { stars: { daxingshan: 5 }, wrong: [{ q: 'q1', n: 1, ok: 0, t: 5 }] }); const r = await P(a2, { stars: { daxingshan: 2, hulao: 1 }, wrong: [{ q: 'q1', n: 1, ok: 1, t: 9 }, { q: 'q2', n: 1, ok: 0, t: 3 }] });
+  assert.deepEqual(r.stars, { daxingshan: 7, hulao: 1 }); assert.deepEqual(r.wrong, [{ q: 'q1', n: 1, ok: 1, t: 9 }, { q: 'q2', n: 1, ok: 0, t: 3 }]);
+  for (const put of [{ stars: { daxingshan: 8 } }, { stars: { '<b>': 1 } }, { stars: [] }, { stars: null }, { wrong: {} }, { wrong: [{ q: '', n: 1, ok: 0, t: 1 }] }, { wrong: [{ q: 'x', n: 1, ok: 3, t: 1 }] }, { wrong: [{ q: 'x', n: 1, ok: 0, t: Date.now() * 2 }] }]) assert.equal((await P(a, put)).status, 400, JSON.stringify(put));
+});
+test('全班狀況：只有老師看得到，統計最常錯的題目，可分班、可清空', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), b = await login(s, 'test-b'), c = await login(s, 'test-c'), P = (x, put) => x.c('progress', { key: x.u.key, put }), K = (x, o) => x.c('class', { action: 'get', ...o });
+  assert.equal((await K({ c: client(s) })).status, 401); assert.equal((await K(a)).status, 403); assert.equal((await a.c('class', { action: 'clear' })).status, 403); assert.equal((await t.c('class', { action: 'nope' })).status, 404); assert.deepEqual((await K(t)).students, []);
+  await P(a, { done: ['daxingshan', 'qingzhou'], stars: { daxingshan: 7 }, wrong: [{ q: 'q1', n: 3, ok: 0, t: 1 }, { q: 'q2', n: 1, ok: 2, t: 2 }] }); await P(b, { wrong: [{ q: 'q1', n: 1, ok: 0, t: 1 }] }); await P(c, { done: ['daxingshan'] }); await P(t, { done: ['daxingshan'], wrong: [{ q: 'q9', n: 1, ok: 0, t: 1 }] });
+  const r = await K(t); assert.deepEqual(r.classes, ['乙班', '甲班'].sort()); assert.equal(r.students.length, 3); assert.deepEqual(r.wrong[0], { q: 'q1', people: 2, times: 4, open: 2 }); assert.ok(!r.wrong.some((e) => e.q === 'q9'));
+  const m = r.students.find((x) => x.name === '測試甲'); assert.deepEqual([m.done, m.stars, m.open, m.wrong, m.key], [2, 3, 1, undefined, undefined]); const one = await K(t, { cls: '乙班' }); assert.deepEqual(one.students.map((x) => x.name), ['測試乙']); assert.equal(one.wrong[0].people, 1);
+  const cut = await K(t, { qs: ['q2'] }); assert.deepEqual(cut.wrong.map((e) => e.q), ['q2']); assert.equal(cut.students.find((x) => x.name === '測試甲').open, 0);
+  assert.equal((await t.c('class', { action: 'clear' })).status, 200); assert.deepEqual((await K(t)).students, []); assert.deepEqual((await P(a)).done, ['daxingshan', 'qingzhou']);
+});
+test('全班狀況：180 天沒玩的學生會自動刪除', async () => {
+  const s = school(), box = s.env.PROGRESS.get('school-class'), real = Date.now; const day = 86400000; await box.report({ key: 'old', name: '舊', cls: '甲班', done: 1, stars: 0, wrong: [] });
+  try { const now = real(); Date.now = () => now + 100 * day; await box.report({ key: 'new', name: '新', cls: '甲班', done: 1, stars: 0, wrong: [] }); Date.now = () => now + 181 * day; await box.alarm(); assert.deepEqual([...(await box.db.list({ prefix: 's:' })).keys()], ['s:new']); } finally { Date.now = real; }
+});

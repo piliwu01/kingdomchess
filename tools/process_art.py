@@ -117,6 +117,7 @@ ICONS = {
     'icons19': 'guide pit untie dare qin sweep twist gift fuse oil heart suspect',
     'icons20': 'sk-huangcy sk-stonie sk-menghuo sk-zhurong sk-manbing sk-elephant sk-zhaoold sk-hande sk-hanson sk-sima sk-simason sk-sweeper',
     'icons21': 'sk-woodox sk-kongold sk-jiangwei tea st-bazhen st-chuqin st-qiqin st-fengming st-kongcheng st-muniu st-shangfang st-wuzhang',
+    'icons22': 'star star0 wrong album class learned',
 }
 
 def ui(im, name, width):
@@ -128,7 +129,7 @@ def icons(name):
     im = key(Image.open(RAW / f'{name}.png'))
     if name == 'icons21': # 第三排畫得偏高：照空隙重新分成三等高的列
         cut, o = (0, 320, 655, im.height), Image.new('RGBA', (im.width, 1152)); [o.paste(im.crop((0, cut[i], im.width, cut[i+1])), (0, 384*i)) for i in range(3)]; im = o
-    for c, n in zip(cells(im, *((2, 1) if name == 'icons7' else (2, 2) if name in ('icons5', 'icons6') else (4, 3))), ICONS[name].split()):
+    for c, n in zip(cells(im, *((2, 1) if name == 'icons7' else (3, 2) if name == 'icons22' else (2, 2) if name in ('icons5', 'icons6') else (4, 3))), ICONS[name].split()):
         c = c.crop(solid(c).getbbox()); s = max(c.size); sq = Image.new('RGBA', (s, s)); sq.paste(c, ((s-c.width)//2, (s-c.height)//2))
         sq.resize((160, 160), Image.LANCZOS).save(OUT / 'ui' / f'{n}.webp', quality=90, method=4)
         if n == 'sk-strawboat': [sq.resize((160, 160), Image.LANCZOS).save(OUT / f'ui/sk-{k}.webp', quality=90, method=4) for k in ('kmboat', 'lsboat')]
