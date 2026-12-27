@@ -62,13 +62,13 @@ import { readFileSync } from 'node:fs';
 // 用可控制的時鐘驗證前端的同步排程，連線和儲存都留在測試內。
 function syncClient(respond) {
   const mem = new Map([['sgxz-who', JSON.stringify({ key: 'demo', role: 'student' })]]);
-  const timers = new Map(), posts = [];
+  const timers = new Map(), posts = [], full = { on: false }; // full：模擬裝置空間滿了
   let serial = 0;
   const ctx = {
     KC: { cards: KC.cards, extras: KC.extras }, AbortSignal, Blob,
     setTimeout(fn, ms) { timers.set(++serial, { fn, ms }); return serial; },
     clearTimeout(id) { timers.delete(id); },
-    localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => { if (full.on) throw Error("QuotaExceededError"); mem.set(k, v); }, removeItem: k => mem.delete(k) },
     fetch: async (url, req) => {
       const { put } = JSON.parse(req.body);
       posts.push(put);
@@ -82,7 +82,7 @@ function syncClient(respond) {
     if (v === null) mem.delete(key); else mem.set(key, JSON.stringify(v));
     A.changed('sgxz-' + k);
   };
-  return { A, edit, posts, timers, mem };
+  return { A, edit, posts, timers, mem, full };
 }
 
 test('同步：暫時失敗逐次延後重送，手動成功後取消計時', async () => {
@@ -197,4 +197,53 @@ test('下課：離線者留在待確認名單，通知和暫存資料到期清�
     for (const prefix of ['p:', 'b:', 'a:']) assert.equal((await box.db.list({ prefix })).size, 0);
     assert.deepEqual((await progress({})).done, ['daxingshan']);
   } finally { Date.now = real; }
+});
+
+test('下課：兩台裝置交錯玩過，內容一樣只是順序不同也算存好，少一筆仍擋下', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), a2 = await login(s, 'test-a');
+  const send = (x, put) => x.c('progress', { key: x.u.key, put });
+  await send(a, { done: ['qingzhou'], learned: ['taunt'] });
+  const cloud = await send(a2, { done: ['daxingshan'], learned: ['lift'] });
+  await a.c('bell', { action: 'poll', key: a.u.key }); // 有人在線上，老師才發得出通知
+  const id = (await t.c('bell', { action: 'start', cls: '甲班' })).id; assert.ok(id);
+  const check = (o) => a.c('progress', { key: a.u.key, bell: id, expected: { ...cloud, ...o } });
+  assert.equal((await check({ done: ['daxingshan'] })).status, 412);
+  assert.equal((await check({ done: ['daxingshan', 'hulao'] })).status, 412);
+  assert.equal((await check({ save: { turn: 1 } })).status, 412);
+  assert.equal((await check({ done: [...cloud.done].reverse(), learned: [...cloud.learned].reverse() })).verified, true);
+});
+
+test('時鐘不準：快兩天的錯題會校正後送出，慢的新作答不會被舊紀錄蓋掉', async () => {
+  const day = 86400000, now = Date.now();
+  // 模擬伺服器比這台慢兩天，也就是平板快兩天
+  const { A, edit, posts, mem } = syncClient((put) => Response.json(put, { headers: { 'x-now': String(Date.now() - 2 * day) } }));
+  edit('done', ['daxingshan']); await A.flush();
+  assert.ok(Math.abs(A.now() - (now - 2 * day)) < 5000);
+  edit('wrong', [{ q: 'q1', n: 1, ok: 0, t: now }, { q: 'q2', n: 1, ok: 0, t: 5 }]); await A.flush();
+  assert.ok(posts[1].wrong.find((e) => e.q === 'q1').t <= now - 2 * day + day);
+  assert.equal(posts[1].wrong.find((e) => e.q === 'q2').t, 5);
+  assert.ok(mem.has(A.at('sgxz-wrong')));
+  const X = KC.extras, old = [{ q: 'q1', n: 1, ok: 0, t: now }], mine = X.note(old, 'q1', true, now - 2 * day);
+  assert.equal(X.mergeWrong(old, mine)[0].ok, 1); assert.equal(X.mergeWrong(mine, old)[0].ok, 1);
+});
+
+test('裝置空間滿了：過關照樣送上雲端，沒送到前持續警告，也不留下過期的續玩存檔', async () => {
+  let online = false;
+  const { A, posts, mem, timers, full } = syncClient((put) => online ? Response.json(put) : new Response('', { status: 503 }));
+  A.write('sgxz-save', { turn: 1 }); full.on = true;
+  A.write('sgxz-done', ['daxingshan']); A.write('sgxz-save', null);
+  assert.deepEqual([...A.read('sgxz-done')], ['daxingshan']); assert.equal(A.read('sgxz-save'), null);
+  assert.equal(A.status(), 'storage'); assert.equal(timers.size, 1); assert.ok([...timers.values()][0].ms <= 1000);
+  await assert.rejects(A.flush()); assert.equal(A.status(), 'storage');
+  online = true; await A.flush();
+  assert.deepEqual(posts.at(-1), { save: null, done: ['daxingshan'] });
+  assert.equal(A.status(), 'saved'); assert.equal(mem.has(A.at('sgxz-dirty')), false);
+});
+
+test('裝置空間滿了：放不下的新題庫整份不收，舊題庫與雲端都不動', async () => {
+  const { A, posts, full } = syncClient((put) => Response.json(put));
+  assert.equal(A.keep('sgxz-bank', { list: [1] }), true); await A.flush(); full.on = true;
+  assert.equal(A.keep('sgxz-bank', { list: [1, 2, 3] }), false);
+  assert.deepEqual([...A.read('sgxz-bank').list], [1]); assert.equal(A.status(), 'saved');
+  await A.flush(); assert.equal(posts.length, 1);
 });

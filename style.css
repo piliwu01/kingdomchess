@@ -146,7 +146,16 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 @media(max-width:760px){.stalls{flex-wrap:wrap;justify-content:center;gap:6px 6px}#menu .stall{flex:0 0 calc(25% - 5px)}.keeper{height:74px}.plank{font-size:17px}.tag{font-size:12px;padding:0 4px}.chat{font-size:14px}.host img{height:70px}
 .stall:nth-child(4n+1) .chat{left:0;right:auto;translate:0 0}.stall:nth-child(4n) .chat{left:auto;right:0;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.stall *{animation:none!important}}
-.march>.pair:not(.vols){order:9}
+.side{display:contents}.side>.pair:not(.vols){order:9}
+/* 橫放：地圖靠左占滿高度，其餘放右欄。較方的螢幕（平板）把攤位放到地圖下面 */
+@media(min-width:761px) and (min-aspect-ratio:5/4){#menu:has(.march){padding:8px}#menu .march{--w:calc((100dvh - 44px)*1.5 + 24px);width:min(100%,var(--w) + 468px);min-height:100%;grid-template:"map side" auto "map stalls" 1fr/minmax(0,var(--w)) minmax(300px,1fr);gap:8px;align-content:center}
+.march .map{grid-area:map;align-self:center;margin:0}.march .side{grid-area:side;display:grid;gap:8px;align-content:start}.march .stalls{grid-area:stalls;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(68px,22%),1fr));gap:8px 6px;align-content:end;margin:0}
+.march .mast{flex-wrap:wrap;justify-content:center;gap:4px 10px}.march .mast .lead{margin:0}.march .mast .lead:empty{display:none}#menu .march .mast h1 img{width:min(300px,100%,32vh)}.march .side .pair{grid-template-columns:1fr;gap:4px}.march .side .pair.vols{grid-template-columns:1fr 1fr}.march .pair.vols button:last-child{grid-column:span 2}
+.march .sign b{font-size:clamp(16px,1.45vw,28px)}.march .sign small{font-size:clamp(11px,.95vw,17px)}.march .sign .stars .ic{width:clamp(15px,1.3vw,24px);height:clamp(15px,1.3vw,24px)}.march .talkie{font-size:clamp(15px,1.25vw,22px)}}
+@media(min-width:761px) and (min-aspect-ratio:5/4) and (max-aspect-ratio:3/2){#menu .march{grid-template:"map side" auto "stalls side" auto/minmax(0,1fr) 224px}.march .stalls{display:flex}}
+@media(min-width:761px) and (min-aspect-ratio:3001/2000){.march .map{position:sticky;align-self:start;top:max(0px,calc(50dvh - (min(var(--w),100vw - 324px) - 24px)/3 - 12px))}.march .stalls{grid-template-columns:repeat(4,minmax(0,1fr))}.march .keeper{height:min(92px,11vh)}.march .side .pair{grid-template-columns:1fr 1fr}.march .side .pair .ic{width:32px;height:32px}.march .side .pair.vols{grid-template-columns:repeat(6,minmax(0,1fr))}.march .pair.vols button{grid-column:span 2}.march .pair.vols button:nth-child(n+4){grid-column:span 3}
+#menu .march .mast h1 img{width:min(300px,100%,25vh)}.march .side>.pair:not(.vols) small{font-size:12.5px;white-space:nowrap}.march .stall:nth-child(4n+1) .chat{left:0;right:auto;translate:0 0}.march .stall:nth-child(4n) .chat{left:auto;right:0;translate:0 0}}
+@media(max-width:480px){.mast{flex-wrap:wrap;gap:4px}#menu .in .mast h1 img{width:28vw}}
 
 /* 三星追蹤、戰後回顧與出招試算 */
 #mn{position:relative}

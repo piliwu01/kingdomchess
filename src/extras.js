@@ -7,6 +7,7 @@
   const tidy = (l) => { const s = l.slice().sort((a, b) => b.t - a.t || (a.q < b.q ? -1 : 1)); return s.length <= MAX ? s : [...s.filter((e) => !learned(e)), ...s.filter(learned)].slice(0, MAX).sort((a, b) => b.t - a.t || (a.q < b.q ? -1 : 1)); };
   function note(book, q, right, t = Date.now()) { // 沒有變動就回傳原本那份
     const old = book.find((e) => e.q === q); if (q.length > LONG || (right && (!old || learned(old)))) return book;
+    if (old) t = Math.max(t, old.t + 1); // 時鐘慢的裝置，新的作答也要排在舊紀錄後面，合併時才不會被蓋掉
     return tidy([...book.filter((e) => e !== old), { q, n: (old ? old.n : 0) + (right ? 0 : 1), ok: right ? old.ok + 1 : 0, t }]);
   }
   const due = (book) => book.filter((e) => !learned(e)).map((e) => e.q);

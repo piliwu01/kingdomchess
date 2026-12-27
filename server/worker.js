@@ -4,8 +4,10 @@ import '../src/cards.js'; // 錦囊卡也是
 const X = globalThis.KC.extras, DAY = 86400000, KEEP = 180 * DAY; // 全班狀況：學生 180 天沒玩就自動刪除
 const COOKIE = 'quizspirit_raid_session', MAX = 1000000, UNION = ['done', 'learned'], LATEST = ['opt', 'save', 'bank'];
 class Fail extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+// 過關與教學是聯集，兩台裝置交錯玩過時順序會不同，內容一樣就算一致
+const same = (k, a, b) => { const flat = (v) => JSON.stringify(UNION.includes(k) && Array.isArray(v) ? [...v].sort() : v); return flat(a) === flat(b); };
 const need = (ok, message, status) => { if (!ok) throw new Fail(message, status); };
-const json = (body, status = 200, cookie) => { const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); if (cookie) headers.set('Set-Cookie', cookie); return new Response(JSON.stringify(body), { status, headers }); };
+const json = (body, status = 200, cookie) => { const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Now': String(Date.now()) }); /* X-Now：平板的時鐘可能不準，讓前端對時 */ if (cookie) headers.set('Set-Cookie', cookie); return new Response(JSON.stringify(body), { status, headers }); };
 
 async function account(env, req, op, payload = {}) {
   const headers = new Headers({ 'Content-Type': 'application/json', 'X-QuizSpirit': '1' }), session = (req.headers.get('cookie') || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(COOKIE + '='));
@@ -59,7 +61,7 @@ async function route(req, env) {
     // 唯有此處可送出回條。以該登入者剛從進度庫讀回的內容核對，學生端不能代別人點名。
     const cloud = await res.json();
     for (const k of ['save', 'done', 'stars', 'wrong', 'learned', 'cards']) {
-      need(JSON.stringify(body.expected[k]) === JSON.stringify(cloud[k]), '雲端與這台裝置的進度不一致，請保留畫面。', 412);
+      need(same(k, body.expected[k], cloud[k]), '雲端與這台裝置的進度不一致，請保留畫面。', 412);
     }
     return klass('bell', { action: 'verified', cls, key, id: body.bell });
   }

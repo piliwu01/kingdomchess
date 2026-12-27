@@ -1,16 +1,28 @@
 // 登入狀態與進度同步。沒登入時存檔用原本的鍵；登入後每個帳號各有一份，共用平板不會混在一起。
 (function () {
   const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong', 'cards'], WAIT = 12000, BIG = 800000;
-  const raw = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { A.storageError = true; } } };
+  // 裝置空間滿了寫不進去時，先放在記憶體（held），照樣能玩、能送上雲端；關掉分頁才會不見
+  const held = new Map(), raw = {
+    get(k) { try { return JSON.parse(held.has(k) ? held.get(k) : localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { const gone = v === null || v === undefined; held.delete(k); try { if (gone) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { held.set(k, JSON.stringify(gone ? null : v)); } },
+  };
   const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong, cards: KC.cards.merge }; // 兩邊合起來、不會倒退的進度
   let who = raw.get(WHO), timer = 0, flying = null, edits = 0; // who：{ key, name, role }
   const A = (KC.account = { ready: false, online: false, mustChange: false, note: '', onchange() {} });
   Object.defineProperty(A, 'who', { get: () => who });
   A.at = (k) => (who ? k.replace('sgxz-', `sgxz@${who.key.slice(0, 16)}-`) : k);
+  A.read = (k) => raw.get(A.at(k)); A.write = (k, v) => { raw.set(A.at(k), v); A.changed(k); };
+  // 題庫很大：裝置放不下就整份不收，維持原來的，也不能標成待上傳
+  A.keep = (k, v) => { const key = A.at(k), old = held.get(key); raw.set(key, v); if (!held.has(key)) { A.changed(k); return true; } if (old === undefined) held.delete(key); else held.set(key, old); return false; };
+  Object.defineProperty(A, 'storageError', { get: () => [...KEYS, 'dirty'].some((k) => held.has(at(k))) });
+  // 平板的時鐘可能不準：用伺服器的時間校正
+  let skew = 0; A.now = () => Date.now() + skew;
+  function mend() { const l = raw.get(at('wrong')), max = A.now() + 12 * 3600000; if (Array.isArray(l) && l.some((e) => e.t > max)) raw.set(at('wrong'), l.map((e) => (e.t > max ? { ...e, t: max } : e))); } // 時鐘太快時記下的未來時間，雲端不收
   const at = (k) => A.at('sgxz-' + k), dirty = () => raw.get(at('dirty')) || {};
 
   async function api(op, body = {}, extra) {
     let res; try { res = await fetch('/api/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KingdomChess': '1' }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(15000), ...extra }); } catch { throw Object.assign(Error('連線中斷，請再試一次。'), { status: 0 }); }
+    const now = Number(res.headers.get('x-now')); if (now) skew = now - Date.now();
     if (!(res.headers.get('content-type') || '').includes('application/json')) throw Object.assign(Error('這裡沒有帳號服務，請用正式網站登入。'), { status: res.status >= 500 || [401, 408, 409, 429].includes(res.status) ? res.status : -1 });
     const o = await res.json(); if (!res.ok) throw Object.assign(Error(o.error || '暫時無法使用，請再試一次。'), { status: res.status }); return o;
   }
@@ -18,11 +30,11 @@
   let retries = 0, retryAt = 0, sending = false;
   A.onsync = () => {};
   A.status = () => {
-    if (A.storageError) return 'storage';
-    if (!who) return 'guest';
+    if (!who) return A.storageError ? 'storage' : 'guest';
     if (A.expired) return 'expired';
     if (sending) return 'sending';
     if (!Object.keys(dirty()).length) return A.note === '還沒同步' ? 'unknown' : 'saved';
+    if (A.storageError) return 'storage'; // 裝置和雲端都還沒存到
     return retryAt ? 'retry' : A.note === '還沒同步' ? 'failed' : 'pending';
   };
   function cancelTimer() { clearTimeout(timer); timer = retryAt = 0; }
@@ -47,14 +59,14 @@
     }
     A.onchange();
   }
-  A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (!timer && !A.expired) schedule(WAIT); };
+  A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (A.expired || retryAt) return; if (A.storageError) schedule(1000); else if (!timer) schedule(WAIT); }; // 裝置存不下就趕快送雲端
   function take(cloud) { // 雲端的進度放進本機；本機還沒送出的優先
     const d = dirty(); let news = false;
     for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k] || (k === 'bank' && mine && new Blob([JSON.stringify(mine)]).size > BIG)) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue; raw.set(at(k), v); news = true; }
     return news;
   }
   async function sync(extra) {
-    const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
+    mend(); const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
     sending = true; A.onsync();
     let cloud;
     try { cloud = await api('progress', { key: mine.key, put }, extra); }
@@ -82,7 +94,7 @@
   const leave = (A.leave = () => { cancelTimer(); who = null; raw.set(WHO, null); location.reload(); });
   async function enter(user) { // 換到這個帳號的進度，再重新載入畫面
     if (user.mustChange) { A.mustChange = true; return 'change'; }
-    who = { key: user.key, name: user.name, role: user.role }; raw.set(WHO, who); if ((raw.get(WHO) || {}).key !== who.key) { who = null; throw Error('這個瀏覽器不能存檔，沒辦法登入。'); } // 不然會一直重新整理
+    who = { key: user.key, name: user.name, role: user.role }; raw.set(WHO, who); if (held.has(WHO) || (raw.get(WHO) || {}).key !== who.key) { held.delete(WHO); who = null; throw Error('這個瀏覽器不能存檔，沒辦法登入。'); } // 不然會一直重新整理
     try { await sync(); } catch { /* 重新載入後會再試 */ } location.reload(); return 'ok';
   }
   A.login = async (username, password) => enter(await api('login', { username, password }));
