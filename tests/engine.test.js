@@ -41,14 +41,14 @@ test('輕鬆模式只幫我方', () => {
 });
 test('題目難度：普通加一成五、困難加三成，答錯不分難度；補血不受影響', () => {
   const run = (right, level, n = 0, type = 'attack') => { const [S] = ready('guanyu', 5, 7), v = by(S, 'bandit'); v.x = 6; v.y = 7; v.hp = v.max = 500; v.face = 1; S.streak = [n, 0]; S.seed = 5; return E.act(S, { type, x: 6, y: 7, right, level }).find((e) => e.t === 'hit').dmg; };
-  for (const type of ['attack', 'skill']) { const base = run(undefined, 0, 0, type); [1, 1.15, 1.3].forEach((m, i) => { assert.equal(run(true, i, 0, type), Math.round(base * m)); assert.equal(run(true, i, 2, type), Math.round(base * 1.2 * m)); assert.equal(run(false, i, 5, type), Math.round(base * 0.7)); }); }
+  for (const type of ['attack', 'skill']) { const base = run(undefined, 0, 0, type); [1, 1.15, 1.3].forEach((m, i) => { assert.equal(run(true, i, 0, type), Math.round(base * m)); assert.equal(run(true, i, 2, type), Math.round(base * 1.2 * m)); assert.equal(run(false, i, 5, type), Math.round(base * 0.5)); }); }
   const [S, u] = ready('liubei', 5, 7); u.hp = 10; const h = E.act(S, { type: 'skill', x: 5, y: 7, right: true, level: 2 }).find((e) => e.t === 'heal' && e.u === u.id); assert.equal(h.amt, 35);
 });
-test('答題：答錯剩七成，連對三題起加兩成，答錯重算；不傷到規則外的人', () => {
+test('答題：答錯剩五成，連對三題起加兩成，答錯重算；不傷到規則外的人', () => {
   const run = (right, n = 0, type = 'skill') => { const [S] = ready('guanyu', 5, 7), v = by(S, 'bandit'); v.x = 6; v.y = 7; v.hp = v.max = 500; v.face = 1; S.streak = [n, 0]; S.seed = 5; const h = E.act(S, { type, x: 6, y: 7, right }).find((e) => e.t === 'hit'); assert(h); assert(!S.force); return [h.dmg, S.streak[0]]; };
-  for (const type of ['skill', 'attack']) { const [base, n] = run(undefined, 2, type); assert.equal(n, 2); assert.deepEqual(run(true, 0, type), [base, 1]); assert.deepEqual(run(false, 5, type), [Math.round(base * 0.7), 0]); assert.deepEqual(run(true, 2, type), [Math.round(base * 1.2), 3]); }
+  for (const type of ['skill', 'attack']) { const [base, n] = run(undefined, 2, type); assert.equal(n, 2); assert.deepEqual(run(true, 0, type), [base, 1]); assert.deepEqual(run(false, 5, type), [Math.round(base * 0.5), 0]); assert.deepEqual(run(true, 2, type), [Math.round(base * 1.2), 3]); }
   // 準備中的絕招記住當時答對還是答錯
-  const fire = (right) => { const [S] = ready('huangfu', 5, 7, 'changshe'), v = by(S, 'bandit'); S.units.forEach((o) => { if (o.id !== v.id && o.side) o.hp = 0; }); v.x = 5; v.y = 4; v.hp = v.max = 500; v.ct = -400; S.wind = 3; E.act(S, { type: 'skill', x: 5, y: 4, right }); assert.equal(S.charges[0].m, right ? 1 : 0.7); };
+  const fire = (right) => { const [S] = ready('huangfu', 5, 7, 'changshe'), v = by(S, 'bandit'); S.units.forEach((o) => { if (o.id !== v.id && o.side) o.hp = 0; }); v.x = 5; v.y = 4; v.hp = v.max = 500; v.ct = -400; S.wind = 3; E.act(S, { type: 'skill', x: 5, y: 4, right }); assert.equal(S.charges[0].m, right ? 1 : 0.5); };
   fire(true); fire(false);
   // 丟人：打到隊友的部分不受影響
   const toss = (right) => { const [S] = ready('zhangfei', 5, 7), v = by(S, 'bandit'), w = by(S, 'guanyu'); v.x = 5; v.y = 6; S.tiles[6][5].h = S.tiles[7][5].h; const p = E.tossTiles(S, by(S, 'zhangfei'), v)[0]; assert(p); Object.assign(w, p); const e = E.act(S, { type: 'toss', v: v.id, ...p, right }).filter((q) => q.t === 'hit'); return [e.find((q) => q.u === w.id).dmg, e.find((q) => q.u === v.id).dmg]; };
@@ -154,7 +154,7 @@ test('疊羅漢被絕招掃到會垮，底下的人倒下時上面的人安全�
   let [S, lv, z, g] = field('hulao', ['lvbu', 5, 5], [['zhangfei', 5, 6], ['guanyu', 5, 7]]); flat(S); S.active = g.id; E.act(S, { type: 'stack', x: 5, y: 6 }); S.active = lv.id; S.moved = S.acted = false; const ev = E.act(S, { type: 'skill', x: 5, y: 5 }); assert(ev.some((e) => e.t === 'topple')); assert(!E.riding(g));
   [S, lv, z, g] = field('hulao', ['lvbu', 5, 5], [['zhangfei', 5, 6], ['guanyu', 5, 7]]); flat(S); S.active = g.id; E.act(S, { type: 'stack', x: 5, y: 6 }); z.hp = 1; S.active = lv.id; S.moved = S.acted = false; E.act(S, { type: 'attack', x: 5, y: 6, right: true }); assert.equal(z.hp, 0); assert(!E.riding(g) && g.hp > 0 && g.x >= 0); assert(!S.over);
 });
-test('離間：董卓和呂布互打，被打的回敬一次就停；答錯只剩七成力', () => {
+test('離間：董卓和呂布互打，被打的回敬一次就停；答錯只剩五成力', () => {
   for (const right of [true, false]) {
     const [S, d, dong, lv] = field('fengyi', ['diaochan', 5, 8], [['dongzhuo', 5, 5], ['lvbu', 6, 5]]); flat(S); d.hp = d.max = 999; E.act(S, { type: 'skill', x: 5, y: 5, right }); assert.equal(dong.mad, lv.id); assert.equal(!!dong.weak, !right);
     let turns = 0; const hp = [dong.hp, lv.hp]; while (!S.over && turns < 12) { turns++; if (E.active(S).side === 0) { E.act(S, { type: 'end' }); continue; } ai.plan(S).forEach((a) => { if (!S.over) E.act(S, a); }); if (!E.isMad(dong) && !E.isMad(lv)) break; }

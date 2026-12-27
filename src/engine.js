@@ -1,7 +1,7 @@
 (function () {
   const KC = (globalThis.KC = globalThis.KC || {});
   const { PASSIVE, BOX, SORE, TAUNT, BLUFF, TALK, DEBATE, CLASSES, TERRAIN, STAGES, DIRS, LIFT, TOSS, oddsOf } = KC.data;
-  const EASY_HP = 1.3, EASY_DMG = 0.7, COST = 2, MAX_KI = 3, FIRE_DMG = 14, WEAK = 0.7, HOT = 1.2, COMBO = 3, LEVELS = [1, 1.15, 1.3], LIFT_RUSH = 50, PANIC = 0.5, BUMP = 8, CRASH = 12, SOAK = 30, SLIP = 0.25, TALL = 0.5, ALOOF = 0.5, WET = 0.15, KIN = 0.35, NEED = 3, NAP = 2, ROAR = 3, SIDE = 3, SIGHT = 2;
+  const EASY_HP = 1.3, EASY_DMG = 0.7, COST = 2, MAX_KI = 3, FIRE_DMG = 14, WEAK = 0.5, HOT = 1.2, COMBO = 3, LEVELS = [1, 1.15, 1.3], LIFT_RUSH = 50, PANIC = 0.5, BUMP = 8, CRASH = 12, SOAK = 30, SLIP = 0.25, TALL = 0.5, ALOOF = 0.5, WET = 0.15, KIN = 0.35, NEED = 3, NAP = 2, ROAR = 3, SIDE = 3, SIGHT = 2;
   const FORT = 0.3, DARK = 0.5, AWAKE = 0.35, MEDDLE = 0.35, LIT = 2, WAIL = 3, LURE = 7, HIGH = 5, SPLASH = 3, GUARD = 4, FURY = 1.5, GUIDE = 3, PITS = 4, PITDMG = 26, HOLE = 1.8, TOUGH = 0.6, DARE = 5, SWEEP = 2, TWIST = 2, GIFT = 6, SHY = 0.35, DRY = 2, OIL = 2; // 第四卷：躲城裡、暗處、精神太好、別人插手、照亮範圍、哭聲、稻草人、旗號高度、潑水、斷後、紅旗
 
   const CRIT = 0.15, CRIT_DMG = 1.5, BLOCK = 0.15, RAGE = 1.2, SIP = 5, UP = 1.1, ECHO = 0.2, FRESH = 1.2, PAIR = 1.2, SLY = 1.15, FEAST = 15; // 被動
@@ -197,7 +197,7 @@
     const hit = Math.min(100, [85, 95, 100][side] - (terr(tile(S, v.x, v.y)).cover || 0));
     return { dmg, hit, side, dh };
   }
-  // 答題模式：答錯剩七成，連對三題起加兩成，再乘上題目難度（a.level：0 簡單、1 普通、2 困難）。a.right 沒給就是不用答題
+  // 答題模式：答錯剩五成，連對三題起加兩成，再乘上題目難度（a.level：0 簡單、1 普通、2 困難）。a.right 沒給就是不用答題
   const forceOf = (S, side, right, level = 0) => (right ? ((S.streak || [0, 0])[side] + 1 >= COMBO ? HOT : 1) * LEVELS[level] : WEAK);
   // 只有真的會造成傷害的出手才看難度；補血、催人、離間和各關的特殊行動不看
   const levels = (S, a, u) => { const k = cls(u).skill; return !S.peace && (['attack', 'throw', 'toss'].includes(a.type) || (a.type === 'skill' && !k.heal && !k.haste && !k.charm)); };
