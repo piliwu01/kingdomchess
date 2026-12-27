@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>三國笑戰</title>
+<script>
+// 剛發布新版時檔案可能還沒到齊：有程式檔抓不到，就等 3 秒重新載入，最多 5 次
+(function () {
+  var bad = false, KEY = 'sgxz-retry', n = 0;
+  try { n = +sessionStorage.getItem(KEY) || 0; } catch (e) { n = 5; }
+  addEventListener('error', function (e) { var t = e.target; if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) bad = true; }, true);
+  addEventListener('load', function () {
+    try { bad && n < 5 ? sessionStorage.setItem(KEY, n + 1) : sessionStorage.removeItem(KEY); } catch (e) { /* 存不了就只提示 */ }
+    if (!bad) return;
+    var p = document.createElement('p'); p.id = 'boot'; p.setAttribute('role', 'status'); p.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;display:grid;place-items:center;text-align:center;padding:24px;background:#15606a;color:#fff;font:700 24px/1.6 sans-serif';
+    p.textContent = n < 5 ? '遊戲檔案還沒到齊，馬上再試一次⋯⋯' : '遊戲檔案抓不到。請檢查網路，再重新整理。'; document.body.append(p);
+    if (n < 5) setTimeout(function () { location.reload(); }, 3000);
+  });
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
