@@ -1,6 +1,8 @@
 // 本機 30 人測試，node tests/classroom.mjs；加 --slow 模擬共用 30 Mbps 題庫、延遲及單次 503。
 // 只連回本機假學校，執行約 15～25 秒。時間統計依序是人次、中位數、第 95 百分位、最大值（毫秒）。
 const slow = process.argv.includes('--slow');
+// --bell 讓 30 台同時收到下課通知。合併 --poll 時等待自然輪詢，合併 --slow 時以實際輪詢收通知並讓首次寫入失敗。
+const bell = process.argv.includes('--bell');
 import { school } from './school.mjs';
 import '../src/data.js';
 import '../src/questions.js';
@@ -63,7 +65,7 @@ function client(user) {
         op = path.slice(5),
         ph = phase,
         put = JSON.parse(o.body).put,
-        kind = op === 'progress' && Object.keys(put).length ? 'write' : op;
+        kind = op === 'progress' && Object.keys(put || {}).length ? 'write' : op;
       active++;
       peak = Math.max(peak, active);
       try {
@@ -179,7 +181,56 @@ function advance(c, stop) {
   c.put('done', [S.stage]);
   c.put('stars', { [S.stage]: X.stars(S, g) });
 }
-try {
+async function dismiss(cs, teacher) {
+  const cls = '模擬班', state = [], times = [], received = [];
+  const notify = (action, id) => teacher.A.klass.bell(action, cls, id);
+  let start;
+  for (const [i, c] of cs.entries()) {
+    c.A.bell.pause = () => {
+      received[i] = performance.now() - start;
+      c.put('save', c.g);
+    };
+    c.A.bell.show = (s) => {
+      state[i] = s;
+      if (s === 'safe') times[i] = performance.now() - start;
+    };
+  }
+  await all(cs, c => c.A.bell.check());
+  const ready = await notify('status');
+  assert.equal(ready.total, N);
+  assert.ok(cs.every(c => c.get('save')));
+  start = performance.now();
+  const round = await notify('start');
+  assert.equal(round.saved, 0);
+  fail = slow;
+  if (!slow && !process.argv.includes('--poll')) await all(cs, c => c.A.bell.check());
+  if (slow) {
+    await until(() => bad.length === N);
+    const mid = await notify('status');
+    console.log('故障後首次核對', mid.saved, mid.total, '待確認', mid.pending.length);
+    assert.equal(mid.saved, 0);
+    assert.equal(mid.pending.length, N);
+  }
+  await until(() => state.filter(v => v === 'safe').length === N);
+  const confirmed = await notify('status');
+  assert.equal(confirmed.saved, N);
+  assert.equal(confirmed.pending.length, 0);
+  assert.equal(confirmed.id, round.id);
+  console.log('收到通知、核對完成（人數、中位、P95、最慢毫秒）', summary(received), summary(times));
+  const fresh = students.map(client);
+  await all(fresh, c => c.login());
+  fresh.forEach((c, i) => {
+    assert.equal(c.A.who.name, cs[i].user.displayName);
+    assert.deepEqual(c.snapshot(), cs[i].snapshot());
+    assert.ok(c.get('save').S);
+  });
+  assert.equal(errors.length, 0);
+  await notify('stop', round.id);
+  assert.equal((await notify('status')).id, null);
+  console.log('下課通知、核對、30 人換機比對與解除通知都通過');
+}
+
+async function main() {
   const teacher = client(s.users.find((u) => u.role === 'teacher'));
   await teacher.login();
   await teacher.A.school.publish(bank, true);
@@ -211,6 +262,7 @@ try {
     advance(c, true);
   });
   console.log('started', Date.now() - t0, cs.filter((c) => c.get('save')).length);
+  if (bell) return await dismiss(cs, teacher);
   await until(() => cs.every((c) => !c.get('dirty')));
   console.log('auto ms', Date.now() - t0);
   const mid = students.map(client);
@@ -277,7 +329,8 @@ try {
   await all(retry, (c) => c.login());
   retry.forEach((c, i) => assert.deepEqual(c.snapshot(), cs[i].snapshot()));
   console.log('30 人換裝置、老師統計、重新上線均通過');
-} finally {
+}
+try { await main(); } finally {
   server.closeAllConnections();
   server.close();
 }

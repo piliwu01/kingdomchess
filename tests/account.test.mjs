@@ -144,3 +144,57 @@ test('同步：格式錯誤保留未送進度，不反覆傳同一筆', async ()
   assert.equal(A.status(), 'failed');
   assert.equal(timers.size, 0);
 });
+
+test('下課：只通知選定班級，伺服器核對本輪存檔才計入，同一人不重複', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), b = await login(s, 'test-b'), c = await login(s, 'test-c');
+  const teacher = (action, id) => t.c('bell', { action, id, cls: '甲班' });
+  const poll = v => v.c('bell', { action: 'poll', key: v.u.key });
+  assert.equal((await teacher('start')).status, 400);
+  assert.equal((await a.c('bell', { action: 'start', cls: '甲班' })).status, 403);
+  await poll(a); await poll(b);
+  const round = await teacher('start');
+  assert.equal(round.total, 1);
+  assert.equal(round.saved, 0);
+  assert.equal((await poll(b)).id, null);
+  assert.equal((await poll(a)).id, round.id);
+  assert.equal((await poll(c)).id, round.id);
+  assert.equal((await teacher('start')).id, round.id);
+  const expected = await a.c('progress', { key: a.u.key, put: { save: { turn: 3 }, done: ['daxingshan'] } });
+  const verify = (v, data) => v.c('progress', { key: v.u.key, bell: round.id, expected: data });
+  assert.equal((await verify(a, { ...expected, save: null })).status, 412);
+  assert.equal((await teacher('status')).saved, 0);
+  assert.equal((await verify(a, expected)).verified, true);
+  assert.equal((await verify(a, expected)).verified, true);
+  const partial = await teacher('status');
+  assert.equal(partial.total, 2); assert.equal(partial.saved, 1);
+  assert.deepEqual(partial.pending, ['測試丙']);
+  assert.equal((await teacher('stop', round.id)).id, null);
+  const next = await teacher('start');
+  assert.notEqual(next.id, round.id);
+  assert.equal((await verify(a, expected)).status, 410);
+  assert.equal((await teacher('status')).saved, 0);
+  assert.equal((await teacher('stop', round.id)).status, 409);
+});
+
+test('下課：離線者留在待確認名單，通知和暫存資料到期清除，不動學生進度', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), real = Date.now;
+  const teacher = action => t.c('bell', { action, cls: '甲班' });
+  const poll = () => a.c('bell', { action: 'poll', key: a.u.key });
+  const progress = put => a.c('progress', { key: a.u.key, put });
+  try {
+    const start = real();
+    Date.now = () => start;
+    await poll(); await progress({ done: ['daxingshan'] });
+    Date.now = () => start + 240000;
+    await teacher('start');
+    Date.now = () => start + 480000;
+    assert.deepEqual((await teacher('status')).pending, ['測試甲']);
+    Date.now = () => start + 550000;
+    assert.equal((await teacher('status')).id, null);
+    Date.now = () => start + 610000;
+    const box = s.env.PROGRESS.get('school-class');
+    await box.alarm();
+    for (const prefix of ['p:', 'b:', 'a:']) assert.equal((await box.db.list({ prefix })).size, 0);
+    assert.deepEqual((await progress({})).done, ['daxingshan']);
+  } finally { Date.now = real; }
+});

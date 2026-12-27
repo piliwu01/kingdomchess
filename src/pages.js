@@ -57,12 +57,46 @@
       try { r = await account.klass.get(cls, taught().map(Q.key)); } catch (e) { if (mark.isConnected) s.querySelector('[role=status]').textContent = `讀不到：${e.message}`; return; }
       if (mark.isConnected) show(r, cls, tab, head);
     }
+    function dismissal(el, cls) {
+      if (!el) return;
+      const status = el.querySelector('[role=status]'), names = el.querySelector('p'), action = el.querySelector('button');
+      let round = null, timer, serial = 0;
+      async function refresh(op = 'status') {
+        if (!el.isConnected) return;
+        clearTimeout(timer);
+        const request = ++serial;
+        if (op !== 'status') action.disabled = true;
+        try {
+          const r = await account.klass.bell(op, cls, round);
+          if (!el.isConnected || request !== serial) return;
+          round = r.id;
+          el.dataset.ready = round && r.total && !r.pending.length ? 'yes' : 'no';
+          status.textContent = round ? `已安全存檔 ${r.saved}／${r.total} 人` : `近 5 分鐘連線 ${r.total} 人`;
+          names.textContent = round ? (r.pending.length ? '待確認　' + r.pending.join('、') : '名單中的學生都已存好。請核對出席人數，再請學生關閉平板。') : '只通知這一班。學生會暫停遊戲，5 分鐘後自動解除。';
+          action.textContent = round ? '結束通知' : '準備下課';
+          action.disabled = !round && !r.total;
+        } catch (e) {
+          if (request !== serial) return;
+          el.dataset.ready = 'no';
+          status.textContent = '尚未確認，正在重新連線';
+          names.textContent = e.message;
+          action.disabled = true;
+        } finally {
+          if (request === serial && el.isConnected) timer = setTimeout(() => refresh(), round ? 2500 : 8000);
+        }
+      }
+      action.onclick = () => refresh(round ? 'stop' : 'start');
+      refresh();
+    }
     function show(r, cls, tab, head) {
       const at = new Map(taught().map((q) => [Q.key(q), q])), N = r.students.length, hard = r.wrong.filter((e) => at.has(e.q)), avg = N ? (r.students.reduce((n, s) => n + s.done, 0) / N).toFixed(1) : 0;
       const when = (t) => { const d = Math.floor((Date.now() - t) / 86400000); return d < 1 ? '一天內' : `${d} 天前`; };
       const wrongs = hard.length ? `<ol class="book">${hard.map((e) => `<li>${body(at.get(e.q))}<small><b>${e.open} 人還沒學會</b>，${e.people} 人答錯過，共錯 ${e.times} 次</small></li>`).join('')}</ol>` : '<p>現在這份題庫還沒有答錯的紀錄。</p>';
       const people = `<div class="wide"><table><thead><tr><th>姓名</th><th>過關</th><th>星星</th><th>待複習</th><th>最近玩</th></tr></thead><tbody>${r.students.slice().sort((a, b) => a.cls.localeCompare(b.cls, 'zh-TW') || a.done - b.done || a.stars - b.stars).map((x) => `<tr><td>${esc(x.name)}${cls ? '' : `<small>${esc(x.cls)}</small>`}</td><td>${x.done}</td><td>${x.stars}</td><td>${x.open}</td><td>${when(x.at)}</td></tr>`).join('')}</tbody></table></div>`;
-      const s = modal(`${head}${r.classes.length > 1 ? `<label class="pickc">班級 <select id="pc"><option value="">全部</option>${r.classes.map((c) => `<option ${c === cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : ''}${N ? `<p>${N} 位學生玩過，平均打贏 <strong>${avg}</strong> 關（共 ${D.STAGES.length} 關）。</p>${tabs(tab, [['wrong', '最常錯的題目'], ['people', '每個人的進度']])}${tab === 'wrong' ? wrongs : people}` : '<p>還沒有學生的紀錄。學生登入後打一場，就會出現在這裡。</p>'}<p><small>只記錄姓名、班級、過關數、星數、答錯的題目和最近遊玩時間，只有老師看得到。學生 180 天沒玩，紀錄就會自動刪除。</small></p><div class="row"><button class="go" id="px">回選單</button>${N ? '<button id="pd">清空紀錄</button>' : ''}</div>`); out(s);
+      const target = cls || (r.classes.length === 1 ? r.classes[0] : '');
+      const end = target ? `<section class="dismiss"><div><b>${esc(target)} · 下課安全存檔</b><strong role="status">正在確認人數⋯⋯</strong></div><button disabled>準備下課</button><p></p></section>` : r.classes.length ? '<p>先選班級，就能使用下課安全存檔。</p>' : '';
+      const s = modal(`${head}${r.classes.length > 1 ? `<label class="pickc">班級 <select id="pc"><option value="">全部</option>${r.classes.map((c) => `<option ${c === cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : ''}${end}${N ? `<p>${N} 位學生玩過，平均打贏 <strong>${avg}</strong> 關（共 ${D.STAGES.length} 關）。</p>${tabs(tab, [['wrong', '最常錯的題目'], ['people', '每個人的進度']])}${tab === 'wrong' ? wrongs : people}` : '<p>目前還沒有遊玩統計。下課存檔人數依近期連線狀況另計。</p>'}<p><small>老師能查看姓名、班級、過關數、星數、錯題與最近遊玩時間。下課連線與確認狀態只短暫保留。學生 180 天沒玩，紀錄就會自動刪除。</small></p><div class="row"><button class="go" id="px">回選單</button>${N ? '<button id="pd">清空紀錄</button>' : ''}</div>`); out(s);
+      dismissal(s.querySelector('.dismiss'), target);
       s.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => show(r, cls, b.dataset.tab, head); }); if (s.querySelector('#pc')) s.querySelector('#pc').onchange = (e) => klass(e.target.value, tab);
       if (N) { let sure = false; s.querySelector('#pd').onclick = async (e) => { const b = e.currentTarget; if (!sure) { sure = true; b.textContent = '清空所有班級，再按一次'; return; } b.disabled = true; try { await account.klass.clear(); klass('', tab); } catch (err) { b.disabled = false; sure = false; b.textContent = `沒有成功：${err.message}`; } }; }
     }

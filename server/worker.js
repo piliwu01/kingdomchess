@@ -30,16 +30,39 @@ async function route(req, env) {
   if (op === 'login') { const { user, cookie } = await account(env, req, op, { username: String(body.username || ''), password: String(body.password || '') }); return json(await profile(user), 200, cookie); }
   if (op === 'password') { const { cookie } = await account(env, req, op, { currentPassword: String(body.currentPassword || ''), password: String(body.password || '') }); return json({ ok: true }, 200, cookie); }
   if (op === 'logout') { try { return json({ ok: true }, 200, (await account(env, req, op)).cookie); } catch (e) { if (e.status === 401) return json({ ok: true }); throw e; } }
-  need(['progress', 'bank', 'class'].includes(op), '找不到這個功能。', 404);
+  need(['progress', 'bank', 'class', 'bell'].includes(op), '找不到這個功能。', 404);
   const { user } = await account(env, req, 'me'); need(user && user.id, '請先登入。', 401); need(!user.mustChange, '請先更換初始密碼。', 403);
   if (op === 'bank') { // 全校共用題庫：登入就能讀，只有老師能換
     need(['get', 'publish', 'recall'].includes(body.action), '找不到這個功能。', 404); need(body.action === 'get' || user.role === 'teacher', '只有老師可以發布題庫。', 403);
     return env.PROGRESS.get(env.PROGRESS.idFromName('school-bank')).fetch(new Request('https://progress.internal/bank', { method: 'POST', body: JSON.stringify({ ...body, by: user.displayName || user.username || '老師' }) }));
   }
   const klass = (path, b) => env.PROGRESS.get(env.PROGRESS.idFromName('school-class')).fetch(new Request('https://progress.internal/' + path, { method: 'POST', body: JSON.stringify(b) }));
+  const cls = user.className || '未分班';
+  if (op === 'bell') {
+    if (body.action === 'poll') {
+      need(user.role === 'student', '只有學生可以接收通知。', 403);
+      const key = await playerKey(user.id);
+      need(key === body.key, '帳號已更換，請重新登入。', 409);
+      return klass('bell', { action: 'poll', cls, key, name: user.displayName || user.username || '學生' });
+    }
+    need(user.role === 'teacher', '只有老師能管理下課通知。', 403);
+    need(['start', 'status', 'stop'].includes(body.action) && said(body.cls, 120), '請選擇一個班級。');
+    return klass('bell', { action: body.action, cls: body.cls, id: body.id });
+  }
   if (op === 'class') { need(user.role === 'teacher', '只有老師可以看全班狀況。', 403); need(['get', 'clear'].includes(body.action), '找不到這個功能。', 404); return klass('class', { action: body.action, cls: typeof body.cls === 'string' ? body.cls : '', qs: Array.isArray(body.qs) ? body.qs.slice(0, 4000) : null }); }
   const key = await playerKey(user.id); need(body.key === key, '登入的帳號已經換人，請重新整理。', 409); // 共用平板：別把上一位的進度存給下一位
+  if (body.bell !== undefined) {
+    need(user.role === 'student' && said(body.bell, 64) && body.expected && !body.put, '下課確認格式錯誤。');
+  }
   const put = body.put || {}, res = await env.PROGRESS.get(env.PROGRESS.idFromName(key)).fetch(new Request('https://progress.internal/', { method: 'POST', body: JSON.stringify(put) }));
+  if (body.bell !== undefined && res.ok) {
+    // 唯有此處可送出回條。以該登入者剛從進度庫讀回的內容核對，學生端不能代別人點名。
+    const cloud = await res.json();
+    for (const k of ['save', 'done', 'stars', 'wrong', 'learned', 'cards']) {
+      need(JSON.stringify(body.expected[k]) === JSON.stringify(cloud[k]), '雲端與這台裝置的進度不一致，請保留畫面。', 412);
+    }
+    return klass('bell', { action: 'verified', cls, key, id: body.bell });
+  }
   if (res.ok && user.role === 'student' && ['done', 'stars', 'wrong'].some((k) => put[k] !== undefined)) { // 只送老師看得到的那幾項；送不成也不影響學生存檔
     try { const { done, stars, wrong } = await res.clone().json(); await klass('report', { key, name: user.displayName || user.username || '', cls: user.className || '未分班', done: done.length, stars: Object.values(stars).reduce((n, m) => n + X.count(m), 0), wrong: wrong.map((e) => [e.q, e.n, e.ok]) }); } catch { /* 下次再送 */ }
   }
@@ -75,16 +98,65 @@ export class Progress {
   }
   // 全班狀況：每位學生只留名字、班級、過關數、星數、錯題代碼與最後遊玩時間
   async report({ key, ...s }) { await this.db.put('s:' + key, { ...s, at: Date.now() }); if (!(await this.db.getAlarm())) await this.db.setAlarm(Date.now() + 7 * DAY); return json({ ok: true }); }
-  async alarm() { let left = 0; for (const [k, s] of await this.db.list({ prefix: 's:' })) if (Date.now() - s.at > KEEP) await this.db.delete(k); else left++; if (left) await this.db.setAlarm(Date.now() + 7 * DAY); }
+  // p: 近期連線、b: 班級通知、a: 本輪回條。暫存資料獨立於長期成績。
+  async cleanupSoon() {
+    const at = Date.now() + 10 * 60000, old = await this.db.getAlarm();
+    if (!old || old > at) await this.db.setAlarm(at);
+  }
+  async alarm() {
+    const now = Date.now(); let next = Infinity;
+    for (const [prefix, ttl] of [['s:', KEEP], ['p:', 600000], ['a:', 600000], ['b:', 300000]]) {
+      for (const [k, v] of await this.db.list({ prefix })) {
+        if (now - v.at >= ttl) await this.db.delete(k);
+        else next = Math.min(next, prefix === 's:' ? 7 * DAY : 600000);
+      }
+    }
+    if (isFinite(next)) await this.db.setAlarm(now + next);
+  }
+  async bell({ action, cls, key, name, id }) {
+    const now = Date.now(), span = 300000, slot = 'b:' + cls;
+    if (action === 'poll') {
+      const old = await this.db.get('p:' + key);
+      if (!old || old.cls !== cls || now - old.at >= 60000) {
+        await this.db.put('p:' + key, { name, cls, at: now });
+        await this.cleanupSoon();
+      }
+    }
+    let round = await this.db.get(slot);
+    if (round && now - round.at >= span) round = null;
+    if (action === 'poll') return json({ id: round?.id || null });
+    if (action === 'verified') {
+      need(round && round.id === id, '這次通知已結束。', 410);
+      const person = await this.db.get('p:' + key);
+      need(person?.cls === cls && person.at >= round.at - span, '請重新連線。', 412);
+      await this.db.put('a:' + id + ':' + key, { at: now });
+      return json({ id, verified: true });
+    }
+    if (action === 'stop') {
+      need(round && round.id === id, '通知已更新，請重新整理。', 409);
+      await this.db.delete(slot); round = null;
+    }
+    const since = (round?.at ?? now) - span;
+    const people = [...await this.db.list({ prefix: 'p:' })].filter(([, p]) => p.cls === cls && p.at >= since);
+    if (action === 'start' && !round) {
+      need(people.length, '近 5 分鐘沒有這班的學生連線。');
+      round = { id: crypto.randomUUID(), at: now };
+      await this.db.put(slot, round); await this.cleanupSoon();
+    }
+    const prefix = 'a:' + round?.id + ':', receipts = round ? await this.db.list({ prefix }) : new Map();
+    const pending = people.filter(([k]) => !receipts.has(prefix + k.slice(2))).map(([, p]) => p.name);
+    return json({ id: round?.id || null, total: people.length, saved: people.length - pending.length, pending });
+  }
   async klass(b) {
     const all = await this.db.list({ prefix: 's:' }); if (b.action === 'clear') { for (const k of all.keys()) await this.db.delete(k); return json({ classes: [], students: [], wrong: [] }); }
-    const live = [...all.values()].filter((s) => Date.now() - s.at <= KEEP), classes = [...new Set(live.map((s) => s.cls))].sort(), mine = live.filter((s) => !b.cls || s.cls === b.cls), sum = new Map(), use = b.qs && new Set(b.qs), kept = (s) => (use ? s.wrong.filter((e) => use.has(e[0])) : s.wrong); // 只算現在題庫裡的題目，換題庫後舊題不會混進來
+    const recent = [...(await this.db.list({ prefix: 'p:' })).values()].filter(p => Date.now() - p.at <= 300000);
+    const live = [...all.values()].filter((s) => Date.now() - s.at <= KEEP), classes = [...new Set([...live, ...recent].map((s) => s.cls))].sort(), mine = live.filter((s) => !b.cls || s.cls === b.cls), sum = new Map(), use = b.qs && new Set(b.qs), kept = (s) => (use ? s.wrong.filter((e) => use.has(e[0])) : s.wrong); // 只算現在題庫裡的題目，換題庫後舊題不會混進來
     mine.forEach((s) => kept(s).forEach(([q, n, ok]) => { const e = sum.get(q) || { q, people: 0, times: 0, open: 0 }; e.people++; e.times += n; if (ok < X.LEARN) e.open++; sum.set(q, e); }));
     return json({ classes, students: mine.map(({ wrong, ...s }) => ({ ...s, open: kept({ wrong }).filter((e) => e[2] < X.LEARN).length })), wrong: [...sum.values()].sort((a, c) => c.open - a.open || c.people - a.people || c.times - a.times).slice(0, 50) });
   }
   async fetch(req) {
     try {
-      const path = new URL(req.url).pathname; if (path === '/bank') return await this.bank(await req.json()); if (path === '/report') return await this.report(await req.json()); if (path === '/class') return await this.klass(await req.json());
+      const path = new URL(req.url).pathname; if (path === '/bell') return await this.bell(await req.json()); if (path === '/bank') return await this.bank(await req.json()); if (path === '/report') return await this.report(await req.json()); if (path === '/class') return await this.klass(await req.json());
       const put = await req.json(), out = {};
       for (const k of UNION) {
         const old = (await this.db.get(k)) || []; let now = old;

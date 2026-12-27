@@ -126,7 +126,7 @@
   }
   A.onchange = (news) => { if (G || $('#menu').hidden) return; if (front) { if (A.expired) return A.leave(); cover(); if (A.mustChange && $('#modal').hidden) login(true); return; } if (A.expired) return $('#modal').hidden ? A.leave() : undefined; if (news && $('#modal').hidden) { vol = 0; menu(); } else acct(); if (A.mustChange && $('#modal').hidden) login(true); };
   async function begin(g, intro) {
-    const token = ++run; G = g; Snd.scene(intro && !stage().solemn ? 'talk' : Snd.trackOf(stage()), !!stage().solemn); busy = true; mode = null; target = null; shown = null; const st = stage();
+    beforeQuestion = null; const token = ++run; G = g; Snd.scene(intro && !stage().solemn ? 'talk' : Snd.trackOf(stage()), !!stage().solemn); busy = true; mode = null; target = null; shown = null; const st = stage();
     $('#menu').hidden = true; $('#game').hidden = false; $('#game').classList.toggle('night', !!st.night); $('#cmd').innerHTML = ''; $('#order').innerHTML = ''; $('#tip').hidden = true; $('#card').hidden = true; goal();
     let got = 0, waiting = false; const say = () => { if (waiting && token === run) { $('#load').hidden = false; $('#load').textContent = `戰場準備中⋯⋯ ${Math.round(got * 100)}%`; } }; $('#load').hidden = true;
     const ready = F.setup(G.S, !!st.night, (n) => { got = n; say(); }); // 看開場對話時就在抓圖
@@ -184,6 +184,7 @@
   function closeModal() { F.setCovered(false); $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (back && back.isConnected) back.focus(); }
   function ask(html) { const token = run; return new Promise((ok) => { modal(html).querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { if (token !== run) return; closeModal(); ok(b.dataset.v); }; }); }); }
   document.addEventListener('keydown', (e) => {
+    if (closing?.open) return;
     if (!$('#modal').hidden) { if (e.key === 'Tab') { const f = [...$('#sheet').querySelectorAll('button:not(:disabled),input,textarea')]; if (f.length) { const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } } return; }
     if (e.key === 'Escape' && G && !busy && mode && mode !== 'face') { mode = null; target = null; render(); }
   });
@@ -237,12 +238,15 @@
   const pooled = () => { const own = store.get(BANK), all = A.school.bank, b = all && (A.who.role !== 'teacher' || !own || !own.list.length) ? all : own; return b && b.list.length ? (b.only ? b.list : [...b.list, ...KC.questions.builtin]) : KC.questions.builtin; };
   const pages = KC.pages({ modal, close: () => { closeModal(); menu(); }, esc, ic, picture, pool: () => pooled(), book: () => store.get(WRONG) || [], done: () => store.get(DONE) || [], account: A, Snd, deck });
   // 回傳答對與否；給 a 就把難度記進去（只有會造成傷害的出手）
+  let beforeQuestion = null;
   async function quiz(T = {}, a) {
+    // 抽題會先改題數與佇列。若下課時還沒選答案，回到出題前，不算答錯。
+    beforeQuestion = JSON.stringify(G);
     Snd.quiz(true); const side = me().side, n = (G.S.streak || [0, 0])[side], more = n + 1 >= E.COMBO;
     const { q, again, old } = KC.questions.pick(G, pooled(), side, Math.random, X.due(store.get(WRONG) || [])), id = KC.questions.key(q), still = KC.questions.keep(q), word = (x) => esc(KC.questions.bare(q.options[x])), o = [0, 1, 2, 3].map((i) => [still ? i : Math.random(), i]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     const lv = a && E.levels(G.S, a, me()) ? (a.level = KC.questions.levelOf(q)) : -1, up = ['', '加一成五', '加三成'][lv];
     T = { head: !more ? '答對，全力出手！' : n < E.COMBO ? '再對一題，威力加兩成！' : `連對 ${n} 題，威力加兩成！`, ok: more ? `連對 ${n + 1} 題，威力加兩成！${up ? `${KC.questions.NAMES[lv]}題再${up}！` : ''}` : up ? `答對了，${KC.questions.NAMES[lv]}題威力${up}！` : '答對了，全力出手！', no: '答錯了，這一下只剩七成威力。', go: '出手！', ...T };
-    const pic = picture(q), head = `<div class="qz${pic ? ' duo' : ''}">${pic}<div class="qb"><h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : old ? '<p><strong>以前答錯過的題目，這次拿下它！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div></div></div>`)), ok = v === q.answer; Snd.fx(ok ? 'good' : 'bad');
+    const pic = picture(q), head = `<div class="qz${pic ? ' duo' : ''}">${pic}<div class="qb"><h2>${T.head}</h2>${lv < 0 ? '' : `<p class="lv lv${lv}"><b>${KC.questions.NAMES[lv]}題</b>${up ? `答對威力${up}` : '答對全力出手'}</p>`}${again ? '<p><strong>這題剛剛答錯過，再試一次！</strong></p>' : old ? '<p><strong>以前答錯過的題目，這次拿下它！</strong></p>' : ''}<p class="qt">${esc(q.q)}</p>`, v = +(await ask(head + `<div class="opts">${o.map((x, i) => `<button data-v="${x}">${'ABCD'[i]}　${word(x)}</button>`).join('')}</div></div></div>`)), ok = v === q.answer; beforeQuestion = null; Snd.fx(ok ? 'good' : 'bad');
     const was = store.get(WRONG) || [], now = X.note(was, id, ok), done = ok && now.some((e) => e.q === id && X.learned(e)) && now !== was; if (now !== was) store.set(WRONG, now); if (done) { const n = deck.get().grads.length; graduate(); T.ok += `這題學會了，從錯題本畢業！${deck.get().grads.length > n ? '多抽一次錦囊卡！' : ''}`; }
     if (ok) { G.right = (G.right || 0) + 1; G.wrong.forEach((w) => { if (w.id === id) w.fixed = true; }); } else { KC.questions.miss(G, q, side); G.wrong = [...G.wrong.filter((w) => w.id !== id), { id, q: q.q, a: still ? `${'ABCD'[q.answer]}　${KC.questions.bare(q.options[q.answer])}`.trim() : q.options[q.answer], why: q.why }]; }
     const seen = ask(head + `<div class="opts">${o.map((x, i) => `<button disabled class="${x === q.answer ? 'ok' : x === v ? 'no' : ''}"><span>${'ABCD'[i]}　${word(x)}</span>${x === q.answer ? ic('ok') : x === v ? ic('cancel') : ''}</button>`).join('')}</div><h3 class="qr">${ok ? T.ok : T.no}</h3><p class="qw">${esc(q.why)}</p><div><button class="go" data-v="1">${T.go}</button></div></div></div>`); $('#sheet .qr').scrollIntoView({ block: 'center' }); await seen; Snd.quiz(false); return ok;
@@ -619,5 +623,50 @@
   $('#mn').onclick = async () => { if (!$('#modal').hidden || !G || G.S.over) return; const v = await ask(`<h2>先喘口氣</h2>${syncPanel}<p><strong>軍師提醒　</strong>${briefing()}</p>${report(starsOf(G.S.stage))}<div class="row"><button class="go" data-v="x">${ic('resume')}<span>繼續打</span></button><button data-v="how">${ic('how')}<span>怎麼玩</span></button><button data-v="sound">${ic('noise')}<span>聲音</span></button><button data-v="menu">${ic('home')}<span>回選單</span></button></div>`); if (v === 'how') how(); if (v === 'sound') sound(); if (v === 'menu') menu(); };
   // 游標靠近左下角時，資訊卡讓到左上
   $('#field').addEventListener('pointermove', (e) => $('#card').classList.toggle('up', e.clientX < 320 && e.clientY > innerHeight - 190));
+  // 不取代原來的答題視窗。用獨立的模態對話框攔住後續操作。
+  let closing = null;
+  A.bell.pause = async () => {
+    closing = document.createElement('dialog');
+    closing.id = 'dismissal';
+    closing.setAttribute('aria-labelledby', 'dismissTitle');
+    closing.innerHTML = `<h2 id="dismissTitle">老師提醒，準備下課</h2><p role="status">正在保存進度，請先別關閉平板。</p><small></small><button hidden type="button"></button>`;
+    closing.oncancel = (e) => e.preventDefault();
+    document.body.append(closing);
+    // 已交卷的行動先結算。E.act 在第一個動畫前就已完整更新戰場。
+    if ($('#sheet .qr') && $('#sheet .go')) {
+      $('#sheet .go').click();
+      closing.showModal();
+      await wait(0);
+    } else closing.showModal();
+    run++; busy = true;
+    if (G && !G.S.over) {
+      store.set(SAVE, beforeQuestion ? JSON.parse(beforeQuestion) : G);
+      closing.querySelector('small').textContent = beforeQuestion ? '尚未送出的題目不計分，下次從出題前繼續。' : '下次用同一個帳號登入，按「繼續」接著玩。';
+    }
+    F.setCovered(true);
+  };
+  A.bell.show = (state) => {
+    const text = {
+      sending: '正在核對雲端進度，請先別關閉平板。',
+      waiting: '尚未存好，請保持連線。系統會自動重試。',
+      mismatch: '雲端進度不同，請留在這個畫面，告訴老師。',
+      storage: '裝置儲存失敗，請保留畫面並告訴老師。',
+      expired: '登入已過期，請在原裝置重新登入同一個帳號。',
+      safe: '已安全存檔，可以關閉平板。',
+    };
+    closing.dataset.state = state;
+    closing.querySelector('[role=status]').textContent = text[state];
+    const btn = closing.querySelector('button');
+    btn.hidden = state === 'sending' || state === 'storage';
+    btn.textContent = state === 'safe' ? '登出帳號' : state === 'expired' ? '重新登入' : '立即重試';
+    btn.onclick = async () => {
+      if (state === 'expired') return A.leave();
+      if (state !== 'safe') return A.bell.check();
+      btn.disabled = true;
+      try { await A.logout(); } catch { btn.textContent = '登出失敗，再試一次'; }
+      btn.disabled = false;
+    };
+  };
+  A.bell.release = () => { skip.set(true); location.reload(); };
   F.init($('#field'), onTile, onHover, panic, { trait: firstTrait, odd: firstOdd, meter: () => goal(), hp: (v) => { const el = $('#card'); if (el.hidden || +el.dataset.id !== v.id) return; el.querySelector('.hp i').style.width = `${(v.hp / v.max) * 100}%`; el.querySelector('.hp b').textContent = `${v.hp}／${v.max}`; if (!v.hp || !v.side) goal(); } }); if (skip.get()) { skip.set(false); menu(); } else cover(); KC.debug = { get G() { return G; }, get busy() { return busy; }, onTile }; A.boot();
 })();

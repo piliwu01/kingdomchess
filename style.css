@@ -189,3 +189,19 @@ button small{display:block;font-weight:400}.ic{width:34px;height:34px;object-fit
 #sheet .sync-panel:is([data-state=unknown],[data-state=failed],[data-state=expired],[data-state=storage],[data-state=retry]){color:#8c241a;background:#ffe0bc}
 #sheet .sync-panel button{min-height:44px;justify-content:center;padding:0 8px;font-size:16px}
 #sheet .sync-panel button[hidden]{display:none}
+
+/* 下課存檔 */
+#sheet .dismiss{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;background:#fff3d4;border:1px solid #b68d54;border-radius:12px;padding:12px}
+#sheet .dismiss strong{display:block;color:#8e3b1d;font-size:20px}
+#sheet .dismiss p{grid-column:1/-1;margin:0;font-size:15px;overflow-wrap:anywhere;max-height:22dvh;overflow:auto}
+#sheet .dismiss[data-ready=yes]{background:#e2efdc}#sheet .dismiss[data-ready=yes] strong{color:#155343}
+#dismissal{width:min(92vw,470px);border:14px solid transparent;border-image:url(assets/ui/f-cream.webp) 44 52 fill/14px;padding:24px 16px;line-height:1.55;text-align:center;color:#4b301e}
+#dismissal::backdrop{background:#102a32cc}
+#dismissal h2{font:700 26px var(--brush);margin:0}
+#dismissal p{font-size:21px;font-weight:700;color:#903811;margin:16px 0 8px}
+#dismissal[data-state=safe] p{color:#146052}
+#dismissal small{display:block;font-size:15px}
+#dismissal button,#sheet .dismiss button{min-height:48px;justify-content:center;font-size:17px;font-weight:700}
+#dismissal button{margin:16px auto 0}
+#dismissal button[hidden]{display:none}
+@media(max-width:520px){#sheet .dismiss{grid-template-columns:1fr}#sheet .dismiss button{width:100%}}

@@ -100,6 +100,68 @@
     async recall() { keepSchool(await api('bank', { action: 'recall', version: school.version })); },
   };
   A.klass = { get: (cls, qs) => api('class', { action: 'get', cls, qs }), clear: () => api('class', { action: 'clear' }) }; // 老師看全班狀況
+  // 老師只操作選定班級。學生的班級和身分由伺服器決定。
+  A.klass.bell = (action, cls, id) => api('bell', { action, cls, id });
+  let paused = false, bellId = null, checked = false, checking = false, bellTimer = 0;
+  const later = (ms) => {
+    clearTimeout(bellTimer);
+    bellTimer = setTimeout(() => A.bell.check(), ms);
+  };
+  A.bell = {
+    // ui.js 接手暫停與提示，沒有畫面的測試可自行指定回呼。
+    pause: null, show() {}, release() {},
+    async check() {
+      if (!who || who.role !== 'student' || !A.bell.pause || checking || A.expired) return;
+      const mine = who;
+      checking = true;
+      let next = 8000 + Math.random() * 2000;
+      try {
+        const { id } = await api('bell', { action: 'poll', key: mine.key });
+        if (mine !== who) return;
+        if (!id) {
+          if (bellId) {
+            // 遲到的通知已結束也要先嘗試送出，不能把離線進度丟掉。
+            await A.flush();
+            if (A.status() !== 'saved') throw Error('進度尚未送出');
+            bellId = null; paused = checked = false; A.bell.release();
+          }
+          return;
+        }
+        if (bellId !== id) {
+          bellId = id; checked = false;
+        }
+        if (!paused) {
+          await A.bell.pause();
+          paused = true;
+        }
+        if (checked && A.status() === 'saved') return;
+        checked = false;
+        A.bell.show('sending');
+        await A.flush();
+        if (mine !== who) return;
+        if (A.status() !== 'saved') throw Error('進度尚未送出');
+        const expected = {};
+        for (const [k, empty] of Object.entries({ save: null, done: [], stars: {}, wrong: [], learned: [], cards: KC.cards.fresh() })) {
+          expected[k] = raw.get(at(k)) ?? empty;
+        }
+        const result = await api('progress', { key: mine.key, bell: id, expected });
+        if (mine !== who) return;
+        if (result.id !== id || !result.verified || A.status() !== 'saved') throw Error('等待核對');
+        checked = true;
+        A.bell.show('safe');
+      } catch (e) {
+        if (mine !== who) return;
+        if (bellId && !checked) {
+          next = 2500 + Math.random() * 1000;
+          const expired = A.expired || [401, 409].includes(e.status);
+          A.bell.show(expired ? 'expired' : A.storageError ? 'storage' : e.status === 412 ? 'mismatch' : 'waiting');
+        }
+      } finally {
+        checking = false;
+        if (mine === who && !A.expired) later(next);
+      }
+    },
+  };
   A.boot = async () => {
     let user; try { user = await api('me'); } catch (e) { A.ready = true; A.online = e.status !== -1; if (who) failed(e); else A.onchange(); return; }
     A.ready = A.online = true; A.mustChange = !!user.mustChange;
@@ -107,9 +169,11 @@
     if (!who || who.key !== user.key) return void enter(user).catch((e) => { A.note = e.message; A.onchange(); });
     try { flying = sync(); await flying; } catch { /* 狀態已標示 */ } finally { flying = null; A.onsync(); }
     A.school.refresh(true).catch(() => { /* 先用上次的題庫 */ });
+    if (who?.role === 'student') A.bell.check();
   };
   if (typeof document === 'undefined') return;
   addEventListener('storage', (e) => { if (e.key === WHO) location.reload(); }); // 另一個分頁換了帳號
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') A.flush({ keepalive: true }).catch(() => A.flush()).catch(() => {}); });
-  addEventListener('online', () => { if (who) A.flush().catch(() => {}); });
+  addEventListener('online', () => { if (who) { A.flush().catch(() => {}); A.bell.check(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) A.bell.check(); });
 })();
