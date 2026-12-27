@@ -14,7 +14,10 @@
   ];
   const any = (l) => l[Math.floor(Math.random() * l.length)];
   // tags：{ 按鈕代號: [牌子上的字, 要不要醒目] }；沒寫的不舉牌。skip 是這個人看不到的攤位
-  const html = (tags, skip = []) => `<div class="stalls">${LIST.filter((o) => !skip.includes(o.id)).map((o) => { const [t, hot] = tags[o.id] || []; return `<button id="${o.id}" class="stall"><img class="keeper" src="${D.face(o.who)}" alt="">${t ? `<span class="tag${hot ? ' hot' : ''}">${t}</span>` : ''}<span class="plank">${o.name}</span></button>`; }).join('')}</div>`;
+  const html = (tags, skip = []) => `<div class="stalls">${LIST.filter((o) => !skip.includes(o.id)).map((o) => {
+    const [t, hot] = tags[o.id] || [];
+    return `<button id="${o.id}" class="stall"><img class="keeper" src="${D.face(o.who)}" alt="">${t ? `<span class="tag${hot ? ' hot' : ''}">${t}</span>` : ''}<span class="plank">${o.name}</span></button>`;
+  }).join('')}</div>`;
   function start(Snd) { // 各按鈕的 onclick 先綁好再呼叫：按下去角色先說一句，再打開；再按一次就不等
     const row = document.querySelector('.stalls'), all = [...row.children], calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let wait = 0, due = null;
     const hop = (b, c) => { b.classList.remove('hop', 'peep'); void b.offsetWidth; b.classList.add(c); };
@@ -30,7 +33,9 @@
   }
   function greet(sheet) { // 打開後，同一位角色站在標題旁邊
     const h = sheet.querySelector('h2'), o = h && LIST.find((x) => x.title === h.textContent.trim()); if (!o) return;
-    const quiet = o.idle && !sheet.querySelector('details'); h.classList.add('host'); h.innerHTML = `<img src="${D.face(o.who)}" alt=""><span>${o.title}<small>「${quiet ? o.idle : o.page}」</small></span>`;
+    const quiet = o.idle && !sheet.querySelector('details');
+    h.classList.add('host');
+    h.innerHTML = `<img src="${D.face(o.who)}" alt=""><span>${o.title}<small>「${quiet ? o.idle : o.page}」</small></span>`;
   }
   KC.stalls = { LIST, html, start, greet };
 })();

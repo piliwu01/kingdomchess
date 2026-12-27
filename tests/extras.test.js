@@ -54,3 +54,12 @@ test('三星進度會反映輪數、疑心與燈數', () => {
   const U = E.create('wuzhang', 1, true);
   assert.match(X.progress(U).detail[2], /盞/);
 });
+test('作答數：逐題累加，兩台合併不重複也不倒退，順序固定', () => {
+  let a = X.count1([], 'q2', true); a = X.count1(a, 'q1', false); a = X.count1(a, 'q2', false);
+  assert.deepEqual(a, [['q1', 1, 0], ['q2', 2, 1]]);
+  assert.deepEqual(X.mergeAsks(a, a), a);
+  const b = [['q2', 1, 1], ['q3', 4, 2]];
+  assert.deepEqual(X.mergeAsks(a, b), [['q1', 1, 0], ['q2', 2, 1], ['q3', 4, 2]]);
+  assert.deepEqual(X.mergeAsks(b, a), X.mergeAsks(a, b));
+  assert.deepEqual(X.mergeAsks(undefined, null), []);
+});

@@ -103,7 +103,7 @@ function client(user) {
       return this.A.login(user.username, user.password);
     },
     snapshot() {
-      return ['done', 'stars', 'wrong', 'save', 'learned'].map((k) => this.get(k));
+      return ['done', 'stars', 'wrong', 'save', 'learned', 'asks', 'hard'].map((k) => this.get(k));
     },
   };
   const ctx = {
@@ -137,7 +137,7 @@ const all = (cs, fn) => Promise.all(cs.map(fn)),
     console.log(label, summary(times));
   };
 const until = async (fn) => {
-  for (let n = 0; n < 400; n++) {
+  for (let n = 0; n < 700; n++) {
     if (fn()) return;
     await wait(50);
   }
@@ -171,6 +171,7 @@ function advance(c, stop) {
         let old = c.get('wrong') || [],
           now = X.note(old, id, a.right);
         if (old !== now) c.put('wrong', now);
+        c.put('asks', X.count1(c.get('asks') || [], id, a.right));
       }
       E.act(S, a);
       c.put('save', S.over ? null : g);
@@ -182,7 +183,7 @@ function advance(c, stop) {
   c.put('stars', { [S.stage]: X.stars(S, g) });
 }
 async function dismiss(cs, teacher) {
-  const cls = '模擬班', state = [], times = [], received = [];
+  const cls = '模擬班', state = [], seen = [], times = [], received = [];
   const notify = (action, id) => teacher.A.klass.bell(action, cls, id);
   let start;
   for (const [i, c] of cs.entries()) {
@@ -192,6 +193,7 @@ async function dismiss(cs, teacher) {
     };
     c.A.bell.show = (s) => {
       state[i] = s;
+      (seen[i] ||= []).push(s);
       if (s === 'safe') times[i] = performance.now() - start;
     };
   }
@@ -205,13 +207,17 @@ async function dismiss(cs, teacher) {
   fail = slow;
   if (!slow && !process.argv.includes('--poll')) await all(cs, c => c.A.bell.check());
   if (slow) {
-    await until(() => bad.length === N);
+    await until(() => bad.length > 0); // 每人查詢時間錯開，第一位剛失敗時就核對
     const mid = await notify('status');
     console.log('故障後首次核對', mid.saved, mid.total, '待確認', mid.pending.length);
     assert.equal(mid.saved, 0);
     assert.equal(mid.pending.length, N);
   }
   await until(() => state.filter(v => v === 'safe').length === N);
+  if (slow) { // 每個人都先失敗過、看到等待，補傳成功後才顯示安全
+    assert.equal(bad.length, N);
+    seen.forEach((l) => assert.ok(l.includes('waiting') && l.indexOf('waiting') < l.indexOf('safe')));
+  }
   const confirmed = await notify('status');
   assert.equal(confirmed.saved, N);
   assert.equal(confirmed.pending.length, 0);
@@ -302,6 +308,7 @@ async function main() {
   });
   const board = await teacher.A.klass.get('模擬班');
   console.log('teacher', board.students.length);
+  assert.deepEqual([board.rate.reduce((n, e) => n + e.asked, 0), board.rate.reduce((n, e) => n + e.right, 0)], [count, correct]); // 全班作答總數要和實際答的一樣
   cs.forEach((c) => {
     const row = board.students.find((v) => v.name === c.user.displayName);
     assert.equal(row.done, 1);

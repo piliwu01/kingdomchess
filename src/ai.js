@@ -2,7 +2,16 @@
   const KC = (globalThis.KC = globalThis.KC || {});
   const E = KC.engine;
   const { DIRS, BOX } = KC.data;
-  const foesOf = (S, u) => { const all = E.alive(S, 1 - u.side).filter((v) => !v.tied && !v.locked), st = stageOf(S), straw = u.side ? all.filter((v) => E.isDummy(v) && E.dist(u, v) <= E.LURE) : [], l = straw.length ? straw : st.duel && u.boss ? all.filter((v) => v.leader) : all.filter((v) => v.mode !== 'host'), k = l.filter((v) => !v.guise && !v.hid && v.mode !== 'kin'), w = u.side ? k.filter((v) => v.robe) : []; return w.length ? w : k.length || u.side ? k : l; }; // 變了裝的認不出來；自家兄弟不算敵人
+  const foesOf = (S, u) => {
+    const all = E.alive(S, 1 - u.side).filter((v) => !v.tied && !v.locked),
+      st = stageOf(S),
+      straw = u.side ? all.filter((v) => E.isDummy(v) && E.dist(u, v) <= E.LURE) : [],
+      l = straw.length ? straw : st.duel && u.boss ? all.filter((v) => v.leader) : all.filter((v) => v.mode !== 'host'),
+      k = l.filter((v) => !v.guise && !v.hid && v.mode !== 'kin'),
+      w = u.side ? k.filter((v) => v.robe) : [];
+    return w.length ? w : k.length || u.side ? k : l;
+  };
+  // 變了裝的認不出來；自家兄弟不算敵人
   const stageOf = (S) => KC.data.STAGES.find((s) => s.id === S.stage);
   // 從所有敵人往外算步數，讓電腦會繞路
   function distanceMap(S, u, goals = foesOf(S, u)) {
@@ -27,18 +36,38 @@
   }
   // 便當放在這裡，會引來誰
   function lured(S, p) {
-    const t = E.tile(S, p.x, p.y), had = t.box; t.box = true; const l = E.alive(S, 1).filter((u) => !E.isMad(u) && lunch(S, u) && E.reach(S, u, BOX.smell).some((q) => q.x === p.x && q.y === p.y)); if (!had) delete t.box; return l;
+    const t = E.tile(S, p.x, p.y), had = t.box;
+    t.box = true;
+    const l = E.alive(S, 1).filter((u) => !E.isMad(u) && lunch(S, u) && E.reach(S, u, BOX.smell).some((q) => q.x === p.x && q.y === p.y));
+    if (!had) delete t.box;
+    return l;
   }
   const luck = (S, u, n) => E.rnd({ seed: S.seed ^ (u.id * 7919 + n * 104729 + S.round * 131) }); // 不動到戰局的亂數
-  const worth = (v, dmg) => v.guise || v.hid || v.mode === 'kin' ? 0 : (v.robe ? 60 : 0) + Math.min(v.hp, dmg) + (dmg >= v.hp ? 45 : 0) + (v.leader || v.boss ? 10 : 0) + (v.k === 'woodox' ? 18 : 0), dull = (S, v) => (v.leader && E.cls(v).bluff && KC.data.STAGES.find((s) => s.id === S.stage).win === 'reach' ? 0.2 : 1) * (stageOf(S).gentle && v.leader ? 0.5 : 1); // 濮陽城裡沒人認得曹操，不會特別去打他
+  const worth = (v, dmg) => v.guise || v.hid || v.mode === 'kin' ? 0 : (v.robe ? 60 : 0) + Math.min(v.hp, dmg) + (dmg >= v.hp ? 45 : 0) + (v.leader || v.boss ? 10 : 0) + (v.k === 'woodox' ? 18 : 0),
+    dull = (S, v) => (v.leader && E.cls(v).bluff && KC.data.STAGES.find((s) => s.id === S.stage).win === 'reach' ? 0.2 : 1) * (stageOf(S).gentle && v.leader ? 0.5 : 1);
+  // 濮陽城裡沒人認得曹操，不會特別去打他
   function options(S, u) {
     const out = [], k = E.cls(u).skill;
     if (u.carry) { // 手上有東西就只想著砸
-      E.throwTiles(S, u).forEach((p) => { const v = E.throwPlan(S, u, p.x, p.y).hits.reduce((n, h) => n + (h.v.side === u.side ? -1.5 : 1) * worth(h.v, h.dmg), 0); if (v > 0) out.push({ a: { type: 'throw', x: p.x, y: p.y }, v }); }); return out;
+      E.throwTiles(S, u).forEach((p) => {
+        const v = E.throwPlan(S, u, p.x, p.y).hits.reduce((n, h) => n + (h.v.side === u.side ? -1.5 : 1) * worth(h.v, h.dmg), 0);
+        if (v > 0) out.push({ a: { type: 'throw', x: p.x, y: p.y }, v });
+      });
+      return out;
     }
     // 黃巾軍打不到人時也會搬樹搬石頭
-    if (u.side === 1 && E.cls(u).lift && u.mode !== 'guard') { const gap = Math.min(...foesOf(S, u).map((v) => E.dist(u, v))); const eager = luck(S, u, 4) < 0.4; if (gap >= 1 && gap <= 6) E.liftTiles(S, u).forEach((p) => { if (!E.tile(S, p.x, p.y).box && !E.unitAt(S, p.x, p.y)) out.push({ a: { type: 'lift', x: p.x, y: p.y }, v: eager ? 45 : 14 }); }); }
-    E.attackTiles(S, u).forEach((p) => { const v = E.unitAt(S, p.x, p.y); if (v && v.side !== u.side && !v.guise && !v.hid && v.mode !== 'kin' && !(stageOf(S).gentle && v.leader && E.cls(u).range[1] > 2)) { const r = E.predict(S, u, v); out.push({ a: { type: 'attack', x: p.x, y: p.y }, v: stageOf(S).river ? 20 + 40 * luck(S, u, 20 + v.id) : (worth(v, r.dmg) * r.hit * dull(S, v)) / 100 }); } });
+    if (u.side === 1 && E.cls(u).lift && u.mode !== 'guard') {
+      const gap = Math.min(...foesOf(S, u).map((v) => E.dist(u, v)));
+      const eager = luck(S, u, 4) < 0.4;
+      if (gap >= 1 && gap <= 6) E.liftTiles(S, u).forEach((p) => { if (!E.tile(S, p.x, p.y).box && !E.unitAt(S, p.x, p.y)) out.push({ a: { type: 'lift', x: p.x, y: p.y }, v: eager ? 45 : 14 }); });
+    }
+    E.attackTiles(S, u).forEach((p) => {
+      const v = E.unitAt(S, p.x, p.y);
+      if (v && v.side !== u.side && !v.guise && !v.hid && v.mode !== 'kin' && !(stageOf(S).gentle && v.leader && E.cls(u).range[1] > 2)) {
+        const r = E.predict(S, u, v);
+        out.push({ a: { type: 'attack', x: p.x, y: p.y }, v: stageOf(S).river ? 20 + 40 * luck(S, u, 20 + v.id) : (worth(v, r.dmg) * r.hit * dull(S, v)) / 100 });
+      }
+    });
     if (u.ki >= E.COST) E.skillTiles(S, u).forEach((p) => {
       const vs = E.skillVictims(S, u, p.x, p.y); if (!vs.length) return; let val = 0;
       vs.forEach((v) => {
@@ -54,48 +83,90 @@
     return out;
   }
   // 被騙走的人往遠離對手的地方跑
-  function astray(S, u) { if (u.mode === 'kin') return [{ type: 'end' }]; const foes = E.alive(S, 1 - u.side), p = E.reach(S, u).map((q) => ({ q, d: Math.min(...foes.map((v) => E.dist(v, q))) - (S.tiles[q.y][q.x].fire ? 20 : 0) })).sort((a, b) => b.d - a.d)[0].q; return [...(p.cost ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }]; }
+  function astray(S, u) {
+    if (u.mode === 'kin') return [{ type: 'end' }];
+    const foes = E.alive(S, 1 - u.side), p = E.reach(S, u).map((q) => ({ q, d: Math.min(...foes.map((v) => E.dist(v, q))) - (S.tiles[q.y][q.x].fire ? 20 : 0) })).sort((a, b) => b.d - a.d)[0].q;
+    return [...(p.cost ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }];
+  }
   // 轅門射戟：大家都想站到最前面看熱鬧，正好擋住箭
   function gawk(S, u) {
-    const L = E.shotLine(S), D = distanceMap(S, u, L.path.filter((p) => !E.unitAt(S, p.x, p.y) || (p.x === u.x && p.y === u.y))), on = L.path.some((p) => p.x === u.x && p.y === u.y); if (u.away || on) return [{ type: 'end' }];
+    const L = E.shotLine(S), D = distanceMap(S, u, L.path.filter((p) => !E.unitAt(S, p.x, p.y) || (p.x === u.x && p.y === u.y))), on = L.path.some((p) => p.x === u.x && p.y === u.y);
+    if (u.away || on) return [{ type: 'end' }];
     const p = E.reach(S, u).sort((a, b) => D[a.y][a.x] - D[b.y][b.x] || a.cost - b.cost)[0]; return [...(p.cost ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }];
   }
   // 不能打架的關卡：湊過來試探、吵鬧
   function pester(S, u) {
     if (u.away) return [{ type: 'end' }]; const huts = []; S.tiles.forEach((r, y) => r.forEach((t, x) => { if (t.k === (stageOf(S).empty ? 'E' : 'U')) huts.push({ x, y }); }));
-    const goals = u.k === 'zhangfei' || stageOf(S).empty ? huts : E.alive(S, 0).filter((v) => u.k === 'goose' || v.leader), D = distanceMap(S, u, goals), p = E.reach(S, u).sort((a, b) => D[a.y][a.x] - D[b.y][b.x] || a.cost - b.cost)[0], home = { x: u.x, y: u.y };
+    const goals = u.k === 'zhangfei' || stageOf(S).empty ? huts : E.alive(S, 0).filter((v) => u.k === 'goose' || v.leader),
+      D = distanceMap(S, u, goals),
+      p = E.reach(S, u).sort((a, b) => D[a.y][a.x] - D[b.y][b.x] || a.cost - b.cost)[0],
+      home = { x: u.x, y: u.y };
     u.x = p.x; u.y = p.y; const near = E.canProbe(S, u); Object.assign(u, home); return [...(p.cost ? [{ type: 'move', x: p.x, y: p.y }] : []), ...(near ? [{ type: 'probe' }] : []), { type: 'end' }];
   }
   // 還沒發現可疑的人：巡邏；靠近變裝的人就盤問
   function patrol(S, u) {
-    if (E.cls(u).drunk) return [{ type: 'end' }]; const R = E.reach(S, u), sus = E.alive(S, 0).filter((v) => v.guise).flatMap((v) => R.filter((p) => E.dist(p, v) <= 2 && p.cost <= 3).map((p) => ({ p, v }))).sort((a, b) => a.p.cost - b.p.cost)[0];
+    if (E.cls(u).drunk) return [{ type: 'end' }];
+    const R = E.reach(S, u), sus = E.alive(S, 0).filter((v) => v.guise).flatMap((v) => R.filter((p) => E.dist(p, v) <= 2 && p.cost <= 3).map((p) => ({ p, v }))).sort((a, b) => a.p.cost - b.p.cost)[0];
     if (sus) return [...(sus.p.cost ? [{ type: 'move', x: sus.p.x, y: sus.p.y }] : []), { type: 'ask', x: sus.v.x, y: sus.v.y }, { type: 'end' }];
-    if (u.mode === 'guard') return [{ type: 'end' }]; const l = R.filter((p) => p.cost > 0 && p.cost <= 3), p = l[Math.floor(luck(S, u, 5) * l.length)]; return [...(p ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }];
+    if (u.mode === 'guard') return [{ type: 'end' }];
+    const l = R.filter((p) => p.cost > 0 && p.cost <= 3), p = l[Math.floor(luck(S, u, 5) * l.length)];
+    return [...(p ? [{ type: 'move', x: p.x, y: p.y }] : []), { type: 'end' }];
   }
   // 被罵到抓狂：不看火、不管別人，直直衝向罵他的人，打得到就打
   function rage(S, u, id = u.mad) {
     const v = S.units[id], D = distanceMap(S, u, [v]), home = { x: u.x, y: u.y }; let best = null;
     for (const p of E.reach(S, u)) {
-      u.x = p.x; u.y = p.y; const hit = !u.carry && !(S.acted) && E.attackTiles(S, u).some((q) => q.x === v.x && q.y === v.y), s = (hit ? 200 : 0) - D[p.y][p.x] - p.cost * 0.05; if (!best || s > best.s) best = { s, p, hit };
+      u.x = p.x;
+      u.y = p.y;
+      const hit = !u.carry && !(S.acted) && E.attackTiles(S, u).some((q) => q.x === v.x && q.y === v.y), s = (hit ? 200 : 0) - D[p.y][p.x] - p.cost * 0.05;
+      if (!best || s > best.s) best = { s, p, hit };
     }
     Object.assign(u, home); const at = best.p;
     return [...(at.x !== home.x || at.y !== home.y ? [{ type: 'move', x: at.x, y: at.y }] : []), ...(best.hit ? [{ type: 'attack', x: v.x, y: v.y }] : []), { type: 'end', face: E.dirTo(at, v) }];
   }
   // 走到最想去的格子再做一件事
   function stroll(S, u, score, deed) {
-    const home = { x: u.x, y: u.y }; let best = null; for (const p of E.reach(S, u)) { u.x = p.x; u.y = p.y; const s = score(p) - p.cost * 0.05; if (!best || s > best.s) best = { s, p, a: deed() }; } Object.assign(u, home);
+    const home = { x: u.x, y: u.y };
+    let best = null;
+    for (const p of E.reach(S, u)) { u.x = p.x; u.y = p.y; const s = score(p) - p.cost * 0.05; if (!best || s > best.s) best = { s, p, a: deed() }; }
+    Object.assign(u, home);
     return [...(best.p.cost ? [{ type: 'move', x: best.p.x, y: best.p.y }] : []), ...(best.a ? [best.a] : []), { type: 'end' }];
   }
   // 舌戰群儒：湊到講得到話的地方，專挑面子薄的嗆
-  const heckle = (S, u) => { const pick = () => E.debateTiles(S, u).map((p) => E.unitAt(S, p.x, p.y)).sort((a, b) => a.hp - b.hp)[0], D = distanceMap(S, u); return stroll(S, u, (p) => (pick() ? 100 : 0) - D[p.y][p.x] + E.tile(S, p.x, p.y).h, () => { const v = pick(); return v ? { type: 'debate', x: v.x, y: v.y } : null; }); };
+  const heckle = (S, u) => {
+    const pick = () => E.debateTiles(S, u).map((p) => E.unitAt(S, p.x, p.y)).sort((a, b) => a.hp - b.hp)[0], D = distanceMap(S, u);
+    return stroll(S, u, (p) => (pick() ? 100 : 0) - D[p.y][p.x] + E.tile(S, p.x, p.y).h, () => { const v = pick(); return v ? { type: 'debate', x: v.x, y: v.y } : null; });
+  };
   // 黃忠：湊過去行禮
-  const salute = (S, u) => { const v = S.units.find((o) => o.k === stageOf(S).talk.who), D = distanceMap(S, u, [v]); return stroll(S, u, (p) => (E.canBow(S, u) ? 100 : 0) - Math.abs(D[p.y][p.x] - 2), () => (E.canBow(S, u) ? { type: 'bow' } : null)); };
+  const salute = (S, u) => {
+    const v = S.units.find((o) => o.k === stageOf(S).talk.who), D = distanceMap(S, u, [v]);
+    return stroll(S, u, (p) => (E.canBow(S, u) ? 100 : 0) - Math.abs(D[p.y][p.x] - 2), () => (E.canBow(S, u) ? { type: 'bow' } : null));
+  };
   // 侍女：想靠近劉備，又怕被丈母娘看見
-  const sneak = (S, u) => { if (u.away) return [{ type: 'end' }]; const g = S.units.find((o) => o.k === stageOf(S).sight), v = S.units.find((o) => o.leader), D = distanceMap(S, u, [v]); return stroll(S, u, (p) => (E.dist(p, g) <= E.SIGHT ? -500 : 0) + (E.canProbe(S, u) ? 100 : 0) - D[p.y][p.x], () => (E.canProbe(S, u) && E.dist(u, g) > E.SIGHT ? { type: 'probe' } : null)); };
+  const sneak = (S, u) => {
+    if (u.away) return [{ type: 'end' }];
+    const g = S.units.find((o) => o.k === stageOf(S).sight), v = S.units.find((o) => o.leader), D = distanceMap(S, u, [v]);
+    return stroll(S, u, (p) => (E.dist(p, g) <= E.SIGHT ? -500 : 0) + (E.canProbe(S, u) ? 100 : 0) - D[p.y][p.x], () => (E.canProbe(S, u) && E.dist(u, g) > E.SIGHT ? { type: 'probe' } : null));
+  };
   // 第四卷：魯肅想溜、孫權往橋跑、西涼兵吹熄火盆
-  const slink = (S, u) => { if (u.away) return [{ type: 'end' }]; const h = S.units.find((v) => v.leader); return stroll(S, u, (p) => Math.min(4, E.dist(p, h)) * 2 - Math.max(0, Math.abs(p.x - 5) - 2) * 3, () => null); };
-  const flee = (S, u) => { if (S.round < 2) return [{ type: 'end' }]; const out = []; S.tiles.forEach((r, y) => r.forEach((t, x) => { if (t.k === 'z') out.push({ x, y }); })); const D = distanceMap(S, u, out); return stroll(S, u, (p) => -D[p.y][p.x], () => null); };
-  const puff = (S, u) => { const st = stageOf(S); if (!(st.lamps || st.stars) || !u.side || (u.boss && !st.stars) || u.carry || luck(S, u, 9) > (st.stars ? 0.33 : 0.2)) return null; const l = stroll(S, u, () => (E.snuffTiles(S, u).length ? 10 : 0), () => { const p = E.snuffTiles(S, u)[0]; return p ? { type: 'snuff', ...p } : null; }); return l.some((a) => a.type === 'snuff') ? l : null; };
+  const slink = (S, u) => {
+    if (u.away) return [{ type: 'end' }];
+    const h = S.units.find((v) => v.leader);
+    return stroll(S, u, (p) => Math.min(4, E.dist(p, h)) * 2 - Math.max(0, Math.abs(p.x - 5) - 2) * 3, () => null);
+  };
+  const flee = (S, u) => {
+    if (S.round < 2) return [{ type: 'end' }];
+    const out = [];
+    S.tiles.forEach((r, y) => r.forEach((t, x) => { if (t.k === 'z') out.push({ x, y }); }));
+    const D = distanceMap(S, u, out);
+    return stroll(S, u, (p) => -D[p.y][p.x], () => null);
+  };
+  const puff = (S, u) => {
+    const st = stageOf(S);
+    if (!(st.lamps || st.stars) || !u.side || (u.boss && !st.stars) || u.carry || luck(S, u, 9) > (st.stars ? 0.33 : 0.2)) return null;
+    const l = stroll(S, u, () => (E.snuffTiles(S, u).length ? 10 : 0), () => { const p = E.snuffTiles(S, u)[0]; return p ? { type: 'snuff', ...p } : null; });
+    return l.some((a) => a.type === 'snuff') ? l : null;
+  };
   // 回傳整個回合的行動清單
   function plan(S) {
     if (E.active(S).lost) return astray(S, E.active(S));

@@ -247,3 +247,34 @@ test('裝置空間滿了：放不下的新題庫整份不收，舊題庫與雲�
   assert.deepEqual([...A.read('sgxz-bank').list], [1]); assert.equal(A.status(), 'saved');
   await A.flush(); assert.equal(posts.length, 1);
 });
+
+test('每題答對率：同步、合併、換題庫、清空都正確，壞資料擋下，學生看不到', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a'), a2 = await login(s, 'test-a'), b = await login(s, 'test-b');
+  const P = (x, put) => x.c('progress', { key: x.u.key, put }), K = (o) => t.c('class', { action: 'get', ...o });
+  await P(b, { done: ['daxingshan'] }); // 還沒有作答數的舊帳號
+  assert.deepEqual((await K()).rate, []);
+  await P(a, { asks: [['q1', 4, 1], ['q2', 2, 2]], done: ['daxingshan'] });
+  const r = await P(a2, { asks: [['q1', 3, 1]], done: ['daxingshan'], hard: ['daxingshan'] });
+  assert.deepEqual(r.asks, [['q1', 4, 1], ['q2', 2, 2]]); assert.deepEqual(r.hard, ['daxingshan']);
+  await P(b, { asks: [['q1', 1, 1]], wrong: [] });
+  const all = await K();
+  assert.deepEqual(all.rate, [{ q: 'q1', people: 2, asked: 5, right: 2 }, { q: 'q2', people: 1, asked: 2, right: 2 }]);
+  assert.ok(all.students.every((x) => x.asks === undefined));
+  assert.deepEqual((await K({ cls: '乙班' })).rate, [{ q: 'q1', people: 1, asked: 1, right: 1 }]);
+  assert.deepEqual((await K({ qs: ['q2'] })).rate.map((e) => e.q), ['q2']);
+  for (const asks of [{}, [['q1', 1, 2]], [['', 1, 1]], [['q1', 1.5, 1]], [['q1', 1]], [['q1', -1, 0]]]) assert.equal((await P(a, { asks })).status, 400, JSON.stringify(asks));
+  assert.equal((await a.c('class', { action: 'get' })).status, 403);
+  assert.deepEqual((await t.c('class', { action: 'clear' })).rate, []); assert.deepEqual((await K()).rate, []);
+});
+test('下課：存檔的回應順便帶回通知；舊畫面沒送新項目仍可核對', async () => {
+  const s = school(), t = await login(s, 'test-t'), a = await login(s, 'test-a');
+  const send = (o) => a.c('progress', { key: a.u.key, ...o });
+  assert.equal((await send({ put: { done: ['daxingshan'] } })).bell, undefined);
+  assert.equal((await send({ put: { done: ['daxingshan'], asks: [['q1', 1, 1]] }, watch: true })).bell, null);
+  assert.equal((await t.c('class', { action: 'get' })).rate.length, 1);
+  const id = (await t.c('bell', { action: 'start', cls: '甲班' })).id; assert.ok(id); // 存檔也算在線上
+  const cloud = await send({ put: {}, watch: true }); assert.equal(cloud.bell, id);
+  assert.equal((await send({ bell: id, expected: { ...cloud, asks: [] } })).status, 412);
+  const { asks, hard, bell, ...old } = cloud;
+  assert.equal((await send({ bell: id, expected: old })).verified, true);
+});

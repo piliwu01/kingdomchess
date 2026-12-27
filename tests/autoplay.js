@@ -10,6 +10,7 @@
       if (!shown('#modal')) return false;
       const big = $('#sheet .big'); if (big) return true;
       const hand = [...document.querySelectorAll('#sheet .hand [data-v]')]; if (hand.length && KC.takeCard) { (hand.find((b) => b.dataset.v === KC.takeCard) || hand[Math.floor(Math.random() * hand.length)]).click(); await sleep(30); continue; } // KC.takeCard = 卡名或 true（隨機）：帶錦囊卡上場
+      const mode = $('#sheet [data-v="hard"]'); if (mode) { (KC.takeHard ? mode : $('#sheet [data-v="easy"]')).click(); await sleep(30); continue; } // KC.takeHard = true：三星關卡改打挑戰版
       const opts = [...document.querySelectorAll('#sheet .opts [data-v]:not([disabled])')];
       if (opts.length) { stat.asked++; const q = $('#sheet').textContent, l = [...KC.questions.builtin, ...((JSON.parse(localStorage.getItem(KC.account.at('sgxz-bank'))) || {}).list || [])].find((o) => q.includes(o.q) && o.options.every((x) => q.includes(KC.questions.bare(x)))); const right = Math.random() < rate; (opts.find((b) => l && (+b.dataset.v === l.answer) === right) || opts[0]).click(); } else { const go = $('#sheet .go'); if (go) go.click(); }
       await sleep(30);

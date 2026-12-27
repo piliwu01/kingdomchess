@@ -1,29 +1,56 @@
 // 登入狀態與進度同步。沒登入時存檔用原本的鍵；登入後每個帳號各有一份，共用平板不會混在一起。
 (function () {
-  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong', 'cards'], WAIT = 12000, BIG = 800000;
+  const KC = (globalThis.KC = globalThis.KC || {}), WHO = 'sgxz-who', KEYS = ['done', 'learned', 'opt', 'save', 'bank', 'stars', 'wrong', 'cards', 'asks', 'hard'], WAIT = 20000, BIG = 800000;
   // 裝置空間滿了寫不進去時，先放在記憶體（held），照樣能玩、能送上雲端；關掉分頁才會不見
   const held = new Map(), raw = {
     get(k) { try { return JSON.parse(held.has(k) ? held.get(k) : localStorage.getItem(k)); } catch { return null; } },
-    set(k, v) { const gone = v === null || v === undefined; held.delete(k); try { if (gone) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { held.set(k, JSON.stringify(gone ? null : v)); } },
+    set(k, v) {
+      const gone = v === null || v === undefined;
+      held.delete(k);
+      try { if (gone) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { held.set(k, JSON.stringify(gone ? null : v)); }
+    },
   };
-  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong, cards: KC.cards.merge }; // 兩邊合起來、不會倒退的進度
+  const union = (a, b) => [...new Set([...(a || []), ...(b || [])])], X = KC.extras, JOIN = { done: union, learned: union, stars: X.mergeStars, wrong: X.mergeWrong, cards: KC.cards.merge, asks: X.mergeAsks, hard: union };
+  // 兩邊合起來、不會倒退的進度
   let who = raw.get(WHO), timer = 0, flying = null, edits = 0; // who：{ key, name, role }
   const A = (KC.account = { ready: false, online: false, mustChange: false, note: '', onchange() {} });
   Object.defineProperty(A, 'who', { get: () => who });
   A.at = (k) => (who ? k.replace('sgxz-', `sgxz@${who.key.slice(0, 16)}-`) : k);
   A.read = (k) => raw.get(A.at(k)); A.write = (k, v) => { raw.set(A.at(k), v); A.changed(k); };
   // 題庫很大：裝置放不下就整份不收，維持原來的，也不能標成待上傳
-  A.keep = (k, v) => { const key = A.at(k), old = held.get(key); raw.set(key, v); if (!held.has(key)) { A.changed(k); return true; } if (old === undefined) held.delete(key); else held.set(key, old); return false; };
+  A.keep = (k, v) => {
+    const key = A.at(k), old = held.get(key);
+    raw.set(key, v);
+    if (!held.has(key)) { A.changed(k); return true; }
+    if (old === undefined) held.delete(key); else held.set(key, old);
+    return false;
+  };
   Object.defineProperty(A, 'storageError', { get: () => [...KEYS, 'dirty'].some((k) => held.has(at(k))) });
   // 平板的時鐘可能不準：用伺服器的時間校正
   let skew = 0; A.now = () => Date.now() + skew;
-  function mend() { const l = raw.get(at('wrong')), max = A.now() + 12 * 3600000; if (Array.isArray(l) && l.some((e) => e.t > max)) raw.set(at('wrong'), l.map((e) => (e.t > max ? { ...e, t: max } : e))); } // 時鐘太快時記下的未來時間，雲端不收
+  function mend() {
+    const l = raw.get(at('wrong')), max = A.now() + 12 * 3600000;
+    if (Array.isArray(l) && l.some((e) => e.t > max)) raw.set(at('wrong'), l.map((e) => (e.t > max ? { ...e, t: max } : e)));
+  }
+  // 時鐘太快時記下的未來時間，雲端不收
   const at = (k) => A.at('sgxz-' + k), dirty = () => raw.get(at('dirty')) || {};
 
   async function api(op, body = {}, extra) {
-    let res; try { res = await fetch('/api/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-KingdomChess': '1' }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(15000), ...extra }); } catch { throw Object.assign(Error('連線中斷，請再試一次。'), { status: 0 }); }
+    let res;
+    try {
+      res = await fetch('/api/' + op, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-KingdomChess': '1' },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+        ...extra
+      });
+    } catch { throw Object.assign(Error('連線中斷，請再試一次。'), { status: 0 }); }
     const now = Number(res.headers.get('x-now')); if (now) skew = now - Date.now();
-    if (!(res.headers.get('content-type') || '').includes('application/json')) throw Object.assign(Error('這裡沒有帳號服務，請用正式網站登入。'), { status: res.status >= 500 || [401, 408, 409, 429].includes(res.status) ? res.status : -1 });
+    if (!(res.headers.get('content-type') || '').includes('application/json')) throw Object.assign(Error('這裡沒有帳號服務，請用正式網站登入。'), {
+      status: res.status >= 500 || [401, 408, 409, 429].includes(res.status) ? res.status : -1
+    });
     const o = await res.json(); if (!res.ok) throw Object.assign(Error(o.error || '暫時無法使用，請再試一次。'), { status: res.status }); return o;
   }
   // 本機存檔一有變動就記下來，隔一會兒送出；沒送成的留著，下次再送
@@ -59,17 +86,33 @@
     }
     A.onchange();
   }
-  A.changed = (k) => { k = k.replace('sgxz-', ''); if (!who || !KEYS.includes(k)) return; raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() }); if (A.expired || retryAt) return; if (A.storageError) schedule(1000); else if (!timer) schedule(WAIT); }; // 裝置存不下就趕快送雲端
+  A.changed = (k) => {
+    k = k.replace('sgxz-', '');
+    if (!who || !KEYS.includes(k)) return;
+    raw.set(at('dirty'), { ...dirty(), [k]: ++edits + ':' + Date.now() });
+    if (A.expired || retryAt) return;
+    if (A.storageError) schedule(1000); else if (!timer) schedule(WAIT);
+  };
+  // 裝置存不下就趕快送雲端
   function take(cloud) { // 雲端的進度放進本機；本機還沒送出的優先
     const d = dirty(); let news = false;
-    for (const k of KEYS) { const mine = raw.get(at(k)); let v = cloud[k]; if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k] || (k === 'bank' && mine && new Blob([JSON.stringify(mine)]).size > BIG)) continue; if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue; raw.set(at(k), v); news = true; }
+    for (const k of KEYS) {
+      const mine = raw.get(at(k));
+      let v = cloud[k];
+      if (JOIN[k]) v = JOIN[k](mine, v); else if (d[k] || (k === 'bank' && mine && new Blob([JSON.stringify(mine)]).size > BIG)) continue;
+      if (JSON.stringify(v ?? null) === JSON.stringify(mine ?? (JOIN[k] ? JOIN[k]() : null))) continue;
+      raw.set(at(k), v);
+      news = true;
+    }
     return news;
   }
   async function sync(extra) {
-    mend(); const mine = who, d = dirty(), put = {}; for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
+    mend();
+    const mine = who, d = dirty(), put = {};
+    for (const k in d) { const v = raw.get(at(k)); if (k === 'bank' && new Blob([JSON.stringify(v)]).size > BIG) { A.note = '題庫太大，只存在這台'; continue; } put[k] = v; }
     sending = true; A.onsync();
     let cloud;
-    try { cloud = await api('progress', { key: mine.key, put }, extra); }
+    try { cloud = await api('progress', { key: mine.key, put, watch: who.role === 'student' && !!A.bell.pause }, extra); }
     catch (e) {
       if (who !== mine) return false;
       failed(e);
@@ -77,7 +120,8 @@
       throw e;
     } finally { sending = false; }
     retries = 0;
-    if (who !== mine) return false; const now = dirty(); for (const k in d) if (now[k] === d[k]) delete now[k]; raw.set(at('dirty'), Object.keys(now).length ? now : null);
+    if (who !== mine) return false;
+    if (cloud.bell !== undefined) A.bell.heard(cloud.bell); const now = dirty(); for (const k in d) if (now[k] === d[k]) delete now[k]; raw.set(at('dirty'), Object.keys(now).length ? now : null);
     A.online = true;
     if (A.note === '還沒同步') A.note = ''; const news = take(cloud); A.onchange(news); return news;
   }
@@ -94,7 +138,10 @@
   const leave = (A.leave = () => { cancelTimer(); who = null; raw.set(WHO, null); location.reload(); });
   async function enter(user) { // 換到這個帳號的進度，再重新載入畫面
     if (user.mustChange) { A.mustChange = true; return 'change'; }
-    who = { key: user.key, name: user.name, role: user.role }; raw.set(WHO, who); if (held.has(WHO) || (raw.get(WHO) || {}).key !== who.key) { held.delete(WHO); who = null; throw Error('這個瀏覽器不能存檔，沒辦法登入。'); } // 不然會一直重新整理
+    who = { key: user.key, name: user.name, role: user.role };
+    raw.set(WHO, who);
+    if (held.has(WHO) || (raw.get(WHO) || {}).key !== who.key) { held.delete(WHO); who = null; throw Error('這個瀏覽器不能存檔，沒辦法登入。'); }
+    // 不然會一直重新整理
     try { await sync(); } catch { /* 重新載入後會再試 */ } location.reload(); return 'ok';
   }
   A.login = async (username, password) => enter(await api('login', { username, password }));
@@ -107,7 +154,14 @@
   let school = raw.get('sgxz-school') || { version: '' }, asked = 0; const keepSchool = (b) => { school = b; raw.set('sgxz-school', b); };
   A.school = {
     get bank() { return who && school.list ? school : null; }, get info() { return school; }, get teacher() { return !!who && who.role === 'teacher' && A.online; },
-    async refresh(force) { if (!who || !A.online || A.expired || (!force && Date.now() - asked < 300000)) return false; asked = Date.now(); const b = await api('bank', { action: 'get', version: school.version }, { signal: AbortSignal.timeout(60000) }); if (b.version === school.version) return false; keepSchool(b); return true; },
+    async refresh(force) {
+      if (!who || !A.online || A.expired || (!force && Date.now() - asked < 300000)) return false;
+      asked = Date.now();
+      const b = await api('bank', { action: 'get', version: school.version }, { signal: AbortSignal.timeout(60000) });
+      if (b.version === school.version) return false;
+      keepSchool(b);
+      return true;
+    },
     async publish(list, only) { const b = await api('bank', { action: 'publish', version: school.version, list, only }, { signal: AbortSignal.timeout(60000) }); keepSchool({ ...b, list, only }); },
     async recall() { keepSchool(await api('bank', { action: 'recall', version: school.version })); },
   };
@@ -119,14 +173,19 @@
     clearTimeout(bellTimer);
     bellTimer = setTimeout(() => A.bell.check(), ms);
   };
+  // 平時 20～25 秒問一次；存檔的回應會順便帶回通知，剛存過就不用另外問，省雲端用量
+  const quiet = () => 20000 + Math.random() * 5000, away = () => typeof document !== 'undefined' && document.hidden;
   A.bell = {
+    heard(id) { if (!checking) later(id || bellId ? 0 : quiet()); },
     // ui.js 接手暫停與提示，沒有畫面的測試可自行指定回呼。
     pause: null, show() {}, release() {},
     async check() {
       if (!who || who.role !== 'student' || !A.bell.pause || checking || A.expired) return;
+      if (away() && !bellId) return later(quiet()); // 畫面沒打開就先不問，回到遊戲會馬上問
+      if (!bellId && A.status() === 'pending') { later(quiet()); await A.flush().catch(() => {}); return; } // 剛好有進度要存，存檔和問通知併成一次
       const mine = who;
       checking = true;
-      let next = 8000 + Math.random() * 2000;
+      let next = quiet();
       try {
         const { id } = await api('bell', { action: 'poll', key: mine.key });
         if (mine !== who) return;
@@ -153,7 +212,7 @@
         if (mine !== who) return;
         if (A.status() !== 'saved') throw Error('進度尚未送出');
         const expected = {};
-        for (const [k, empty] of Object.entries({ save: null, done: [], stars: {}, wrong: [], learned: [], cards: KC.cards.fresh() })) {
+        for (const [k, empty] of Object.entries({ save: null, done: [], stars: {}, wrong: [], learned: [], cards: KC.cards.fresh(), asks: [], hard: [] })) {
           expected[k] = raw.get(at(k)) ?? empty;
         }
         const result = await api('progress', { key: mine.key, bell: id, expected });
@@ -169,6 +228,7 @@
           A.bell.show(expired ? 'expired' : A.storageError ? 'storage' : e.status === 412 ? 'mismatch' : 'waiting');
         }
       } finally {
+        if (bellId && checked) next = 8000 + Math.random() * 2000; // 等老師解除時問勤一點，解除後才能早點繼續玩
         checking = false;
         if (mine === who && !A.expired) later(next);
       }

@@ -498,3 +498,31 @@ test('試算普攻：題目加成與實際命中一致，不改動戰場或亂�
     assert.equal(JSON.stringify(S), before);
   }
 });
+
+test('小幫助：四十關都只加強我方，不動敵人；撐到底就贏的關卡不加時間', () => {
+  for (const st of D.STAGES) {
+    const a = E.create(st.id, 7, true), b = E.aid(E.create(st.id, 7, true));
+    b.units.forEach((u, i) => {
+      const o = a.units[i];
+      if (u.side) assert.deepEqual([u.hp, u.max, u.ki], [o.hp, o.max, o.ki]);
+      else { assert.equal(u.max, Math.round(o.max * 1.3)); assert.equal(u.hp, u.max); assert.equal(u.ki, Math.min(3, o.ki + 1)); }
+    });
+    assert.equal(b.limit, a.limit && st.win !== 'last' ? a.limit + 3 : a.limit);
+    if (a.meter !== null) assert.ok(b.full > a.full);
+  }
+});
+
+test('華容道：讓路的位置有人時，關羽也不會改站到出口正前方', () => {
+  const S = E.create('huarong', 1, true), at = (k, x, y) => Object.assign(S.units.find((u) => u.k === k), { x, y });
+  S.units.forEach((u) => { if (!['caocao', 'zhangliao', 'soldier', 'guanyu'].includes(u.k)) u.hp = 0; });
+  const g = at('guanyu', 6, 3), c = at('caocao', 7, 3); at('zhangliao', 4, 3); at('soldier', 3, 3); // 關羽被推開過，他要讓去的兩格又都有人
+  S.active = c.id; S.moved = S.acted = false; S.cheer = S.top - 1;
+  for (let i = 0; i < 9 && S.cheer < S.top; i++) {
+    const lines = E.bluffLines(S, c, g);
+    E.act(S, { type: 'talk', pick: lines.findIndex((l) => l.ok), right: true });
+    S.active = c.id; S.moved = S.acted = false;
+  }
+  assert.equal(S.cheer, S.top);
+  assert.notDeepEqual([g.x, g.y], [5, 3]);
+  assert.ok(E.reach(S, c, 99).some((p) => p.x === 5 && p.y === 1));
+});
